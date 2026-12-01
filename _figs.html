@@ -1,0 +1,6 @@
+<html><body style="background:#06070b;margin:0;color:#9fb4ea;font:11px sans-serif"><div id=g style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px"></div>
+<script src="growth-data.js"></script><script src="growth-poses.js"></script><script src="growth-fig.js"></script><script>
+const ids=Object.keys(GROWTH.ex);const g=document.getElementById("g");
+ids.forEach(id=>{const e=GROWTH.ex[id];const w=document.createElement("div");w.style.cssText="border:1px solid #223";w.innerHTML="<div>"+id+"</div>";
+const a=Fig.static(id,e,"start"),b=Fig.static(id,e,"end");const r=document.createElement("div");r.style.cssText="display:flex";a.style.width=b.style.width="50%";r.append(a,b);w.append(r);g.append(w)});
+</script></body></html>
