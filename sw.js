@@ -1,4 +1,4 @@
-const CACHE = "thing-v4";
+const CACHE = "thing-v5";
 const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "growth.js", "progress.js", "growth-poses.js", "growth-fig.js", "growth-data.js", "icon.svg"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

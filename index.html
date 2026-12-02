@@ -9,6 +9,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Thing">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+// iPhone als Home-Bildschirm-App: volle Bildschirmhoehe setzen (iOS meldet sie sonst zu kurz) und versehentliches Verschieben der Seite zuruecknehmen
+(function () {
+  var d = document.documentElement, a = screen.width, b = screen.height;
+  var phoneApp = navigator.standalone === true && Math.min(a, b) < 500;
+  function fit() { if (!phoneApp) return; var p = matchMedia("(orientation: portrait)").matches; d.style.setProperty("--H", (p ? Math.max(a, b) : Math.min(a, b)) + "px"); }
+  fit(); addEventListener("resize", fit); addEventListener("orientationchange", function () { setTimeout(fit, 300); });
+  function typing() { var e = document.activeElement; return !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); }
+  addEventListener("scroll", function () { if (!typing() && (scrollY || scrollX)) scrollTo(0, 0); }, { passive: true });
+  document.addEventListener("focusout", function () { setTimeout(function () { if (!typing()) scrollTo(0, 0); }, 150); });
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
