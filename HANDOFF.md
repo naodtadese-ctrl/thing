@@ -7,8 +7,8 @@ Stand: 2. Dezember 2026, spät abends. Diese Datei beschreibt, was fertig ist, w
 - **Was:** Thing ist Naods persönliche Fitness-App. Web-App ohne Build-Schritt, läuft auf dem iPhone als Home-Bildschirm-App und im Browser am PC.
 - **Live:** https://naodtadese-ctrl.github.io/thing/ (GitHub Pages, Branch `main`, Ordner `/`)
 - **Repo:** https://github.com/naodtadese-ctrl/thing (öffentlich)
-- **Dieser Branch (`tracking-wip`):** `main` plus die fertig eingebaute Live-Aufzeichnung. Mit simuliertem GPS getestet, auf einem echten iPhone noch nie gelaufen.
-- **Nächster Schritt:** nach `main` zusammenführen und pushen (falls noch nicht geschehen), dann vom Nutzer einen echten Lauf und Screenshots erbitten.
+- **Stand:** Die Live-Aufzeichnung ist eingebaut und am 2. Dezember 2026 auf Wunsch des Nutzers nach `main` zusammengeführt worden, also live. Mit simuliertem GPS getestet, auf einem echten iPhone noch nie gelaufen. Der Branch `tracking-wip` steht auf demselben Stand wie `main`.
+- **Nächster Schritt:** vom Nutzer einen echten Lauf und Screenshots erbitten, danach die Filter-Schwellen nachstellen.
 
 ## Was der Nutzer wollte
 
@@ -20,7 +20,7 @@ Alle vier Punkte sind gebaut:
 3. Zusammenfassung mit Karte, Kennzahlen, Kilometerzeiten, Höhenprofil, Rekorden. Speichern ins Journal, dort Streckenvorschau, Block "Entwicklung" (Kilometer pro Woche, Bestwerte).
 4. Belohnungssystem: Punkte über `runPoints()` inklusive Höhenmeter, drei neue Abzeichen (`gps1`, `plan1`, `hm500`).
 
-## Fertig und live (Branch `main`, Commit 1a70e49)
+## Schon länger live (seit Commit 1a70e49)
 
 - **Routen:** Rundkurs nach eingegebenen Kilometern (Joggen oder Wandern), ohne API-Schlüssel. Routing über BRouter, Ersatz OSRM. Karte mit Leaflet, Kacheln von Esri mit automatischem Wechsel auf andere Anbieter. Routen speichern, GPX-Export.
 - **Journal:** Läufe von Hand eintragen (Datum, Art, km, Minuten, Gefühl, Notiz), Verlauf, Wochenzahlen.
@@ -32,7 +32,7 @@ Alle vier Punkte sind gebaut:
 
 Nicht vom Nutzer bestätigt: ob die letzte iPhone-Korrektur (Streifen unten, Datumsfelder) auf seinem Gerät wirklich sitzt. Bei Gelegenheit nachfragen oder Screenshot zeigen lassen.
 
-## Live-Aufzeichnung (fertig auf `tracking-wip`)
+## Live-Aufzeichnung (neu auf `main`)
 
 ### Was eingebaut ist
 
