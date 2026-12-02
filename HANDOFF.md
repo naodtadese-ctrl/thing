@@ -1,24 +1,24 @@
 # Thing: Übergabe für die Weiterarbeit in Claude Code
 
-Stand: 2. Dezember 2026, abends. Diese Datei beschreibt, was fertig ist, was mitten in der Arbeit liegt und was man über das Projekt wissen muss, bevor man etwas anfasst.
+Stand: 2. Dezember 2026, spät abends. Diese Datei beschreibt, was fertig ist, was offen ist und was man über das Projekt wissen muss, bevor man etwas anfasst.
 
 ## Kurzfassung
 
 - **Was:** Thing ist Naods persönliche Fitness-App. Web-App ohne Build-Schritt, läuft auf dem iPhone als Home-Bildschirm-App und im Browser am PC.
 - **Live:** https://naodtadese-ctrl.github.io/thing/ (GitHub Pages, Branch `main`, Ordner `/`)
 - **Repo:** https://github.com/naodtadese-ctrl/thing (öffentlich)
-- **Dieser Branch (`tracking-wip`):** `main` plus die angefangene Live-Aufzeichnung (`track.js`), diese Datei und der Ordner `tests/`. Auf `main` ist davon noch nichts.
-- **Nächster Schritt:** die Live-Aufzeichnung fertig einbauen, siehe Abschnitt "In Arbeit".
+- **Dieser Branch (`tracking-wip`):** `main` plus die fertig eingebaute Live-Aufzeichnung. Mit simuliertem GPS getestet, auf einem echten iPhone noch nie gelaufen.
+- **Nächster Schritt:** nach `main` zusammenführen und pushen (falls noch nicht geschehen), dann vom Nutzer einen echten Lauf und Screenshots erbitten.
 
-## Was der Nutzer zuletzt wollte (noch offen)
+## Was der Nutzer wollte
 
 Wörtlich: "kannst du die app so machen das sie wie strava deine route mitgeht und dir am ende ein zusammenfassung der route gibt mit zeit und allem. und das du auch eigene random touren machen kannst und es die einfach mitverfolgt und aufnimmt. und so das deine läufe gespeichert werden damit man sein progress sehen kann das soll verbunden werden mit dem belohnungssystem"
 
-Also vier Dinge:
-1. Eine erzeugte oder gespeicherte Route live mitlaufen (GPS, Karte folgt).
-2. Freie Touren ohne geplante Route aufzeichnen.
-3. Am Ende eine Zusammenfassung (Zeit, Distanz, Tempo und so weiter), der Lauf wird gespeichert und der Fortschritt ist sichtbar.
-4. Alles zählt für das Belohnungssystem (Punkte, Gipfel, Abzeichen).
+Alle vier Punkte sind gebaut:
+1. Erzeugte oder gespeicherte Route live mitlaufen: "Route starten" im Ergebnis, Start-Symbol bei gespeicherten Routen.
+2. Freie Tour: "Frei loslaufen" (Routen) und "Lauf aufzeichnen" (Journal).
+3. Zusammenfassung mit Karte, Kennzahlen, Kilometerzeiten, Höhenprofil, Rekorden. Speichern ins Journal, dort Streckenvorschau, Block "Entwicklung" (Kilometer pro Woche, Bestwerte).
+4. Belohnungssystem: Punkte über `runPoints()` inklusive Höhenmeter, drei neue Abzeichen (`gps1`, `plan1`, `hm500`).
 
 ## Fertig und live (Branch `main`, Commit 1a70e49)
 
@@ -27,18 +27,22 @@ Also vier Dinge:
 - **Essen:** Mahlzeiten pro Tag mit kcal und Eiweiss.
 - **Ziele:** Wochenziel km, Kalorienziel, Gewohnheiten zum Abhaken mit Serie.
 - **Growth:** sechs Kraft-Reihen von Calisthenics bis Einzelhantel mit automatischem Aufstieg, Mobilitäts-Flows, geführter Timer mit Pausen je Übung, gezeichnete animierte Strichfiguren für alle 47 Übungen.
-- **Fortschritt:** Punkte aus allen Einträgen, zehn Schweizer Gipfel als Stufen, Serie, Wochenübersicht, 18 Abzeichen, eigene Belohnungen pro Gipfel, Feier-Animation. Chip oben rechts in jeder Ansicht.
+- **Fortschritt:** Punkte aus allen Einträgen, zehn Schweizer Gipfel als Stufen, Serie, Wochenübersicht, Abzeichen, eigene Belohnungen pro Gipfel, Feier-Animation. Chip oben rechts in jeder Ansicht.
 - **iPhone-Korrekturen:** Vollbild ohne toten Streifen unten, Datumsfelder laufen nicht mehr über.
 
-Nicht vom Nutzer bestätigt: ob die letzte iPhone-Korrektur (Streifen unten, Datumsfelder) auf seinem Gerät wirklich sitzt. Er hat danach direkt die nächste Funktion bestellt. Bei Gelegenheit nachfragen oder Screenshot zeigen lassen.
+Nicht vom Nutzer bestätigt: ob die letzte iPhone-Korrektur (Streifen unten, Datumsfelder) auf seinem Gerät wirklich sitzt. Bei Gelegenheit nachfragen oder Screenshot zeigen lassen.
 
-## In Arbeit: Live-Aufzeichnung
+## Live-Aufzeichnung (fertig auf `tracking-wip`)
 
-### Was es schon gibt
+### Was eingebaut ist
 
-`track.js` ist komplett geschrieben, aber **noch nie gelaufen** und **nirgends eingebunden**. Es fehlen die Einbindung in `index.html`, die Aufrufe aus `app.js`, das gesamte CSS und die Verbindung zum Punktesystem. Die Live-App ist davon unberührt.
+- `track.js` ist in `index.html` und `sw.js` (`thing-v6`) eingebunden. `mapTiles(m, withSwitch)` in `app.js` liefert die Kacheln für alle drei Karten.
+- `app.js`: "Frei loslaufen" und "Route starten" in der Ansicht Routen, Start-Symbol bei gespeicherten Routen, im Journal "Lauf aufzeichnen", Einträge mit Strecke (`runThumb`, Tipp öffnet `runView`), Block "Entwicklung". `boot()` ruft `trackRestore()`.
+- `progress.js`: `pcalc()` nutzt `runPoints()`, liefert `gpsN`, `planOk`, `gainBest`. 21 Abzeichen.
+- `style.css`: alle Klassen `.tk*`, `.lk-*`, `.me-dot`, `.end-dot`, `.sum-map`, `.spl`, `.elev`, `.rth`, `.wkb`, `.icb`. Nichts ist `position: fixed`. Die Toast-Meldung liegt jetzt über allen Ebenen (`z-index: 70`).
+- `ANLEITUNG.md`: Abschnitt "Tour aufzeichnen (GPS)".
 
-Was `track.js` enthält:
+### Funktionen in `track.js`
 
 | Funktion | Zweck |
 |---|---|
@@ -48,52 +52,31 @@ Was `track.js` enthält:
 | `tstart`, `tpause`, `tresume`, `tfinish`, `tcancel` | Ablauf der Aufnahme. Nach einer Pause beginnt ein neues Streckenstück, damit die Pause keine Distanz zählt. |
 | `tlock()` | Sperrbildschirm gegen versehentliche Berührungen, Entsperren durch Halten. |
 | `trackData()` | Baut aus der Aufnahme den Journal-Eintrag (Felder siehe Datenmodell). |
-| `runView(d, opt)` | Zusammenfassung: Karte, Kennzahlen, Kilometerzeiten, Höhenprofil, neue Rekorde. Mit `opt.fresh` direkt nach der Aufnahme (Speichern oder Verwerfen), mit `opt.run` später aus dem Journal. |
+| `runView(d, opt)` | Zusammenfassung. Mit `opt.fresh` direkt nach der Aufnahme (Speichern, Verwerfen, weiter aufzeichnen), mit `opt.run` später aus dem Journal. |
 | `runThumb(track, size)` | Kleine SVG-Vorschau einer Strecke für die Journal-Liste. |
-| `runRecords(list)` | Bestwerte über alle Läufe (längste Strecke, bestes Tempo, schnellster Kilometer, meiste Höhenmeter). |
+| `runRecords(list)` | Bestwerte über alle Läufe. |
 | `runPoints(d)` | Punkte für einen Lauf: `20 + 15 pro km + 1 pro 10 Höhenmeter`. |
-| `trackRestore()` | Nimmt eine unterbrochene Aufnahme nach dem App-Start wieder auf (liegt in `localStorage` unter `thing-rec`). |
+| `trackRestore()` | Nimmt eine unterbrochene Aufnahme nach dem App-Start pausiert wieder auf (`localStorage`, Schlüssel `thing-rec`). |
 | `tenc`, `tdec`, `tsimplify`, `tdense` | Strecke kodieren, dekodieren, ausdünnen, verdichten. |
 
-### Was noch zu tun ist, in dieser Reihenfolge
+### Beim ersten Durchlauf gefunden und behoben
 
-1. **`app.js`: Kacheln auslagern.** `track.js` ruft `mapTiles(map, mitUmschalter)` auf, die Funktion gibt es noch nicht. Den Anbieter-Teil aus `initMap` (Liste `provs`, `useProv`, Umschalter oben rechts) in `mapTiles(m, withSwitch)` verschieben und `initMap` sie aufrufen lassen. Bei `withSwitch === false` keinen Umschalter anzeigen.
-2. **`index.html`:** `<script src="track.js"></script>` nach `progress.js` und vor `app.js`.
-3. **`sw.js`:** `"track.js"` in `SHELL` aufnehmen und `CACHE` auf `thing-v6` erhöhen.
-4. **`style.css`: alle Klassen für `track.js` schreiben.** Es gibt noch keine einzige davon:
-   - Aufnahme: `.tk` und `.tk.in` (Vollbild-Ebene, einblenden), `.tk-map`, `.tk-top`, `.tk-ic`, `.tk-gps` mit Zuständen `.ok`, `.mid`, `.bad` (erstes Kind `<i>` ist der Statuspunkt), `.tk-panel`, `.tk-plan`, `.tk-big` (drei Spalten, je `<b>` und `<span>`), `.tk-sub`, `.tk-hint` und `.tk-hint.warn`, `.tk-btns`, `.tk-go`
-   - Sperre: `.tk-lock`, `.lk-t`, `.lk-d`, `.lk-b` und `.lk-b.hold`
-   - Karte: `.me-dot` (eigene Position, pulsierend), `.end-dot` (Ziel)
-   - Zusammenfassung: `.sum-map`, `.card.stat.sum`, `.spl` (Zeilen aus `<span>`, `<i><u></u></i>`, `<b>`, schnellste Zeile `.best`), `.elev` (SVG mit `polygon` und `polyline`), `.rth` (SVG mit `polyline`)
-   - **Wichtig:** kein `position: fixed` verwenden, siehe "iPhone-Fallen". Ebenen `position: absolute; inset: 0` im `body`, wie `.gp` und `.pcel`.
-5. **`app.js`, Ansicht Routen (`viewRoutes`, `savedRoutes`):**
-   - oben eine Zeile "Frei loslaufen" mit Start-Knopf: `trackOpen(null)`
-   - im Ergebnis einer erzeugten Route (`showOut`) ein Knopf "Route starten": `trackOpen({ name: name.value, km: current.km, coords: current.coords, profile: current.profile })`
-   - bei gespeicherten Routen ein Start-Knopf (nur Symbol, sonst wird die Zeile auf dem iPhone zu eng)
-6. **`app.js`, Ansicht Journal (`viewJournal`):**
-   - Knopf "Lauf aufzeichnen" oben
-   - Einträge mit `r.data.track` bekommen `runThumb(...)` links und öffnen bei Tipp `runView(r.data, { run: r })`
-   - neuer Block "Entwicklung": Kilometer pro Woche für die letzten 8 Wochen als Balken, dazu die Bestwerte aus `runRecords(store.of("run"))`
-7. **`app.js`, `boot()`:** nach `setupShell(); show(true);` einmal `trackRestore()` aufrufen.
-8. **`progress.js`: Belohnungssystem anbinden.**
-   - In `pcalc()` bei Läufen `+ Math.round((r.data.gain || 0) / 10)` ergänzen, damit es zu `runPoints()` passt. Am besten `runPoints(r.data)` direkt verwenden.
-   - Drei Abzeichen ergänzen: `gps1` "Aufgezeichnet" (erste Tour mit GPS, Feld `gps`), `plan1` "Routentreu" (eine geplante Route zu mindestens 90 % abgelaufen, Feld `plan.done`), `hm500` "Höhenflug" (500 Höhenmeter in einer Tour, Feld `gain`). Symbole `navigation-arrow`, `flag-checkered`, `mountains` sind in der eingebundenen Phosphor-Schrift vorhanden.
-   - Den Text "So gibt es Punkte" um die Höhenmeter ergänzen.
-9. **`ANLEITUNG.md`:** Abschnitt zur Aufzeichnung, vor allem der Hinweis "App offen lassen, Bildschirm an".
-10. **Testen**, siehe Abschnitt "Testen". Danach nach `main` zusammenführen und pushen.
+- `append(null)` schrieb das Wort "null" in die Zusammenfassung. `runView` und `viewJournal` filtern leere Einträge jetzt heraus. Merke: `h(...)` verträgt `null` als Kind, das native `append` nicht.
+- Balkenbreite der Kilometerzeiten ist jetzt schlicht `schnellstes Tempo / dieses Tempo * 100`.
+- Beim Ansehen einer gespeicherten Route stand im Namensfeld ein erzeugter Name statt des gespeicherten.
+- Der GPS-Fehler-Callback konnte nach dem Schliessen auf `T === null` zugreifen.
 
-### Bekannte Stellen in `track.js`, die man prüfen sollte
+### Noch offen, nur auf dem echten iPhone prüfbar
 
-- **Ungetestet als Ganzes.** Tippfehler und Denkfehler sind wahrscheinlich. Zuerst im Browser mit simulierten GPS-Punkten laufen lassen.
-- **Balkenbreite der Kilometerzeiten** in `runView` (Klasse `.spl`): Die Formel ist unnötig verschachtelt. Gemeint ist schlicht `schnellstes Tempo / dieses Tempo * 100`.
 - **Filter-Schwellen in `tfix`** sind Schätzwerte: Genauigkeit schlechter als 40 m wird verworfen, Mindestbewegung 4 bis 8 m, Sprünge über 11 m/s werden verworfen. Erst ein echter Lauf zeigt, ob das passt.
-- **Restdistanz bei geplanter Route** ist bewusst einfach: geplante Länge minus gelaufene Distanz. Der Abgleich mit der Route dient nur der Warnung "neben der Route" und der Prozentzahl in der Zusammenfassung. Bei Routen mit Hin- und Rückweg auf demselben Stück zählt die Prozentzahl zu grosszügig.
-- **Sprachansage** nutzt `speechSynthesis`. Ob iOS sie in der Home-Bildschirm-App zuverlässig spricht, ist offen. Der Piepton kommt in jedem Fall.
+- **Wake Lock** in der Home-Bildschirm-App (laut WebKit-Fehlerbericht 254545 erst seit iOS 18.4) und **Sprachansage** über `speechSynthesis`. Der Piepton kommt in jedem Fall.
+- **Restdistanz bei geplanter Route** ist bewusst einfach: geplante Länge minus gelaufene Distanz. Bei Routen mit Hin- und Rückweg auf demselben Stück zählt die Prozentzahl zu grosszügig.
+- Die dunklen Esri-Kacheln zeigen wenig Wege. Falls der Nutzer unterwegs mehr Karte will: `mapTiles(m, true)` in `trackOpen` gibt ihm den Umschalter.
 
 ### Grenze, die man dem Nutzer klar sagen muss
 
 Eine Web-App bekommt auf dem iPhone nur GPS, solange sie im Vordergrund offen ist und der Bildschirm an ist. Anders als Strava kann sie nicht mit gesperrtem Handy in der Tasche aufzeichnen. Abgefedert ist das so:
-- Der Bildschirm wird per Wake Lock wach gehalten. In Home-Bildschirm-Apps funktioniert das laut WebKit-Fehlerbericht 254545 erst seit iOS 18.4.
+- Der Bildschirm wird per Wake Lock wach gehalten.
 - Der Sperrmodus (`tlock`) verhindert versehentliche Berührungen.
 - Die Aufnahme wird alle 8 Sekunden gesichert und nach einem Absturz oder Schliessen wiederhergestellt.
 - Lücken werden gezählt und in der Zusammenfassung erwähnt.
@@ -112,7 +95,7 @@ growth-poses.js            Posen der Strichfiguren (window.POSES)
 growth-fig.js              Zeichnen und Animieren der Figuren (window.Fig)
 growth.js                  Growth-Ansicht, Timer, Aufstieg
 progress.js                Punkte, Gipfel, Abzeichen, Belohnungen
-track.js                   Live-Aufzeichnung (neu, noch nicht eingebunden)
+track.js                   Live-Aufzeichnung, Zusammenfassung, Bestwerte, Punkte je Lauf
 app.js                     Helfer, Speicher, Navigation, Routen, Journal, Essen, Ziele, Start
 ```
 
@@ -149,7 +132,7 @@ Zusätzlich in `localStorage`: `thing-rec` (laufende Aufnahme), `thing-voice` (A
 
 ### Punkte (alles wird aus den Einträgen berechnet, es gibt keinen gespeicherten Punktestand)
 
-- Lauf: 20 plus 15 pro km (geplant: plus 1 pro 10 Höhenmeter)
+- Lauf: 20 plus 15 pro km, mit GPS plus 1 pro 10 Höhenmeter (`runPoints` in `track.js`)
 - Krafteinheit: `min(100, 20 + Minuten * 2)`, Mobilitäts-Flow: `min(50, 10 + Minuten * 4)`, je Aufstieg plus 50
 - Gewohnheit abgehakt: 5, Mahlzeit: 5 (höchstens 15 pro Tag)
 - Serie: ab dem dritten aktiven Tag in Folge 10 extra pro Tag
@@ -157,7 +140,7 @@ Zusätzlich in `localStorage`: `thing-rec` (laufende Aufnahme), `thing-voice` (A
 
 ## iPhone-Fallen (hart erarbeitet, bitte nicht zurückbauen)
 
-1. **Kein `position: fixed`.** In Home-Bildschirm-Apps mit `viewport-fit=cover` und Statusleiste `black-translucent` legt iOS fest verankerte Elemente in einen zu kurzen Bereich, unten bleibt ein toter Streifen (WebKit-Fehler 237961). Lösung im Projekt: Ein kleines Script im `<head>` von `index.html` setzt auf dem iPhone `--H` auf die echte Bildschirmhöhe, `body` hat `height: var(--H)` und `position: relative`, alle Ebenen (`#app`, `nav`, `.gp`, `.pcel`, `.toast`) liegen `position: absolute` darin.
+1. **Kein `position: fixed`.** In Home-Bildschirm-Apps mit `viewport-fit=cover` und Statusleiste `black-translucent` legt iOS fest verankerte Elemente in einen zu kurzen Bereich, unten bleibt ein toter Streifen (WebKit-Fehler 237961). Lösung im Projekt: Ein kleines Script im `<head>` von `index.html` setzt auf dem iPhone `--H` auf die echte Bildschirmhöhe, `body` hat `height: var(--H)` und `position: relative`, alle Ebenen (`#app`, `nav`, `.gp`, `.tk`, `.pcel`, `.toast`) liegen `position: absolute` darin.
 2. **Datumsfelder** brauchen `-webkit-appearance: none`, sonst ignoriert iOS die Breite und sie laufen aus der Karte.
 3. **Safe Areas** über die Variablen `--sat` und `--sab` (oben, unten), nicht direkt `env()`. So lassen sie sich im Test überschreiben.
 4. **Statusleisten-Stil** wird beim Hinzufügen zum Home-Bildschirm festgeschrieben. Wer das Meta-Tag ändert, muss die App vom Home-Bildschirm löschen und neu hinzufügen. Dabei gehen lokal gespeicherte Daten verloren.
@@ -180,16 +163,17 @@ GitHub Pages baut aus `main`, Ordner `/`. Ein Push auf `main` ist nach ein bis z
 
 ## Testen
 
-Im Ordner `tests/` liegen drei Playwright-Skripte (Python). Sie starten selbst einen kleinen Server und legen Screenshots in `tests/out/` ab.
+Im Ordner `tests/` liegen vier Playwright-Skripte (Python). Sie starten selbst einen kleinen Server und legen Screenshots in `tests/out/` ab.
 
 ```
 pip install playwright && playwright install chromium
 python3 tests/test_iphone_layout.py   # iPhone-Geometrie nachgestellt, Navigation und Datumsfelder
 python3 tests/test_fortschritt.py     # Punkte, Gipfel, Feier, Punktezuwachs
 python3 tests/test_growth.py          # komplette Einheit im Timer durchklicken
+python3 tests/test_aufzeichnung.py    # Aufzeichnung mit nachgestelltem GPS, meldet am Ende "alles in Ordnung" oder Fehler
 ```
 
-Für die Aufzeichnung ist eine Testnaht eingebaut: `window.__tnow` ersetzt die Uhr in `track.js`. Ein Test kann `navigator.geolocation.watchPosition` per Init-Script abfangen, die Uhr vorstellen und Punkte direkt einspeisen. So lässt sich ein Lauf über mehrere Kilometer in Sekunden durchspielen.
+Für die Aufzeichnung ist eine Testnaht eingebaut: `window.__tnow` ersetzt die Uhr in `track.js`. `test_aufzeichnung.py` fängt `navigator.geolocation.watchPosition` per Init-Script ab, stellt die Uhr vor und speist Punkte direkt ein (`__feed`, `__walk`). Es spielt durch: freie Tour mit Pause, Sperre und Speichern, geplante Route mit Abweichung, Wiederherstellen nach Neuladen, GPS-Lücke, verbotener Standort, iPhone-Geometrie, PC und Start per Doppelklick. Ohne Netz bleiben die Karten in den Screenshots leer, das ist kein Fehler.
 
 Was sich nur auf dem echten iPhone prüfen lässt: Vollbild ohne Streifen, Datumsfelder, GPS-Genauigkeit, Wake Lock, Sprachansage, Verhalten bei gesperrtem Bildschirm. Dafür Screenshots vom Nutzer erbitten.
 

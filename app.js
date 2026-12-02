@@ -257,12 +257,13 @@ function viewRoutes() {
     const inner = out.firstChild;
     out.style.display = "";
     inner.textContent = "";
-    const name = h("input", { type: "text", placeholder: "Name der Route", value: (current.profile === "joggen" ? "Joggingrunde " : "Wanderung ") + km1(current.km) + " km" });
+    const name = h("input", { type: "text", placeholder: "Name der Route", value: current.name || (current.profile === "joggen" ? "Joggingrunde " : "Wanderung ") + km1(current.km) + " km" });
     inner.append(
       h("div", { class: "stat", style: "display:flex;gap:22px;flex-wrap:wrap" }, stat(current.km, "Kilometer", 1), stat(current.ascent, "Meter Aufstieg"), stat(current.descent, "Meter Abstieg")),
       h("div", { class: "row", style: "margin-top:16px" },
         h("button", { class: "btn ghost sm", onclick: () => gen() }, icon("arrows-clockwise"), "  Andere Variante"),
         h("button", { class: "btn ghost sm", onclick: () => gpx(current, name.value) }, icon("download-simple"), "  GPX")),
+      h("div", { class: "row", style: "margin-top:12px" }, cta("Route starten", "play", () => trackOpen({ name: name.value, km: current.km, coords: current.coords, profile: current.profile }))),
       h("div", { class: "row", style: "margin-top:12px" }, h("div", { class: "f" }, name),
         cta("Speichern", "floppy-disk", () => act(async () => { await store.add("route", { ...current, name: name.value, coords: simplify(current.coords) }); toast("Route gespeichert"); rerenderSaved(); }, msg)))
     );
@@ -275,6 +276,9 @@ function viewRoutes() {
 
   mainEl.append(
     h("h1", {}, "Route"),
+    h("div", { class: "card item" },
+      h("div", {}, h("div", { class: "t" }, "Frei loslaufen"), h("div", { class: "m" }, "Ohne geplante Route. Thing zeichnet Strecke, Zeit und Tempo auf.")),
+      cta("Start", "play", () => trackOpen(null))),
     h("div", { class: "card" },
       h("div", { class: "row" }, h("div", { class: "f" }, h("label", { for: "km" }, "Distanz in km"), kmIn), h("div", { class: "f" }, h("label", { for: "kind" }, "Art"), kind)),
       h("div", { class: "row", style: "margin-top:14px" },
@@ -302,28 +306,32 @@ function initMap(el) {
   if (map) { map.remove(); map = null; routeLayer = null; startMarker = null; }
   const c = start ? [start.lat, start.lng] : [47.4245, 9.3767]; // St. Gallen als Standard
   map = L.map(el, { zoomControl: true }).setView(c, start ? 14 : 12);
-  // Kartenanbieter ohne Schluessel; faellt automatisch auf den naechsten zurueck, wenn einer nichts liefert
+  mapTiles(map, true);
+  if (start) startMarker = L.marker([start.lat, start.lng], { icon: dot() }).addTo(map);
+  map.on("click", e => setStart(e.latlng.lat, e.latlng.lng));
+}
+// Kartenanbieter ohne Schluessel; faellt automatisch auf den naechsten zurueck, wenn einer nichts liefert.
+// withSwitch === false: ohne Umschalter oben rechts (Aufzeichnung, Zusammenfassung)
+function mapTiles(m, withSwitch) {
   const esri = (svc, z) => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/" + svc + "/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: z, maxZoom: 19, attribution: "Tiles &copy; Esri" });
   const provs = [
     ["Dunkel", () => L.layerGroup([esri("Canvas/World_Dark_Gray_Base", 16), esri("Canvas/World_Dark_Gray_Reference", 16)])],
-    ["Gelände", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 17, attribution: "&copy; OpenStreetMap, SRTM, OpenTopoMap" })],
+    ["Gelände", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxNativeZoom: 17, maxZoom: 19, attribution: "&copy; OpenStreetMap, SRTM, OpenTopoMap" })],
     ["Strassen", () => esri("World_Street_Map", 19)],
     ["Dunkel 2", () => L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 20, attribution: "&copy; OpenStreetMap, &copy; CARTO" })]
   ];
-  let cur = 0, layer = null, errs = 0, okc = 0;
+  let cur = 0, layer = null, errs = 0, okc = 0, pick = false;
   const useProv = i => {
-    if (layer) map.removeLayer(layer);
-    cur = i; errs = 0; okc = 0; layer = provs[i][1]().addTo(map);
+    if (layer) m.removeLayer(layer);
+    cur = i; errs = 0; okc = 0; layer = provs[i][1]().addTo(m);
     const subs = layer.eachLayer ? [] : [layer]; if (layer.eachLayer) layer.eachLayer(l => subs.push(l));
     subs.forEach(l => { l.on("tileload", () => okc++); l.on("tileerror", () => { errs++; if (errs >= 6 && okc === 0 && cur < provs.length - 1 && !pick) useProv(cur + 1); }); });
   };
-  let pick = false;
   useProv(0);
+  if (withSwitch === false) return;
   const ctl = L.control({ position: "topright" });
   ctl.onAdd = () => { const d = L.DomUtil.create("div", "mapsw"); provs.slice(0, 3).forEach((p, i) => { const b = L.DomUtil.create("button", "", d); b.textContent = p[0]; b.onclick = e => { e.stopPropagation(); pick = true; useProv(i); }; }); L.DomEvent.disableClickPropagation(d); return d; };
-  ctl.addTo(map);
-  if (start) startMarker = L.marker([start.lat, start.lng], { icon: dot() }).addTo(map);
-  map.on("click", e => setStart(e.latlng.lat, e.latlng.lng));
+  ctl.addTo(m);
 }
 function setStart(lat, lng) { start = { lat, lng }; if (startMarker) startMarker.remove(); startMarker = L.marker([lat, lng], { icon: dot() }).addTo(map); }
 
@@ -342,9 +350,10 @@ function savedRoutes() {
   if (!list.length) return [h("div", { class: "empty reveal" }, "Noch keine gespeicherten Routen.")];
   return list.map(r => h("div", { class: "card item" },
     h("div", {}, h("div", { class: "t" }, r.data.name), h("div", { class: "m" }, km1(r.data.km) + " km  |  " + Math.round(r.data.ascent || 0) + " m Aufstieg")),
-    h("div", { class: "row", style: "flex-wrap:nowrap" },
+    h("div", { class: "row", style: "flex-wrap:nowrap;gap:8px" },
+      h("button", { class: "btn sm plain icb", "aria-label": "Route starten", onclick: () => trackOpen({ name: r.data.name, km: r.data.km, coords: r.data.coords, profile: r.data.profile }) }, icon("play")),
       h("button", { class: "btn ghost sm", onclick: () => { current = { ...r.data }; start = r.data.start; mainEl.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => show(false), 250); } }, "Ansehen"),
-      h("button", { class: "btn danger sm", "aria-label": "Löschen", onclick: e => { if (confirm("Route löschen?")) leave(e.currentTarget, () => store.remove(r.id)); } }, icon("trash")))));
+      h("button", { class: "btn danger sm icb", "aria-label": "Löschen", onclick: e => { if (confirm("Route löschen?")) leave(e.currentTarget, () => store.remove(r.id)); } }, icon("trash")))));
 }
 
 // ---------- Journal ----------
@@ -365,8 +374,30 @@ function viewJournal() {
   const wkm = week.reduce((s, r) => s + num(r.data.km), 0);
   const all = list.reduce((s, r) => s + num(r.data.km), 0);
 
-  mainEl.append(
+  // Entwicklung: Kilometer pro Woche (letzte 8 Wochen) und Bestwerte
+  const wks = []; { const m0 = new Date(ws + "T12:00:00"); for (let i = 7; i >= 0; i--) { const d = new Date(m0); d.setDate(d.getDate() - i * 7); wks.push({ k: ymd(d), l: d.getDate() + "." + (d.getMonth() + 1) + ".", km: 0 }); } }
+  list.forEach(r => { const w = wks.find(x => x.k === weekStart(new Date(r.data.date + "T12:00:00"))); if (w) w.km += num(r.data.km); });
+  const wmax = Math.max(...wks.map(w => w.km), 1), rec = runRecords(list);
+  const best = (v, l) => h("div", {}, h("b", {}, v), h("span", {}, l));
+  const del = r => h("button", { class: "btn danger sm icb", "aria-label": "Löschen", onclick: e => { e.stopPropagation(); if (confirm("Eintrag löschen?")) leave(e.currentTarget, () => store.remove(r.id)); } }, icon("trash"));
+  const entry = r => {
+    const d = r.data, km = num(d.km);
+    if (d.track) return h("div", { class: "card item gl", onclick: () => runView(d, { run: r }) },
+      h("div", { class: "grow" }, runThumb(d.track),
+        h("div", {}, h("div", { class: "t" }, d.type + ", " + fmtN(km, 2) + " km"),
+          h("div", { class: "m" }, fmtDate(d.date) + "  |  " + tclock(d.sec || num(d.min) * 60) + "  |  " + (km > .05 ? tpace((d.sec || num(d.min) * 60) / km) + " /km" : "-") + (d.gain ? "  |  " + d.gain + " m" : "") + (d.note ? "\n" + d.note : "")))),
+      del(r));
+    return h("div", { class: "card item" },
+      h("div", {}, h("div", { class: "t" }, d.type + ", " + km1(km) + " km"),
+        h("div", { class: "m" }, fmtDate(d.date) + "  |  " + (d.min ? fmtN(num(d.min), num(d.min) % 1 ? 1 : 0) + " min  |  " + pace(num(d.min), km) : "ohne Zeit") + (d.note ? "\n" + d.note : ""))),
+      del(r));
+  };
+
+  mainEl.append(...[
     h("h1", {}, "Journal"),
+    h("div", { class: "card item" },
+      h("div", {}, h("div", { class: "t" }, "Lauf aufzeichnen"), h("div", { class: "m" }, "Mit GPS: Strecke, Zeit, Tempo und Höhenmeter landen von selbst hier.")),
+      cta("Start", "play", () => trackOpen(null))),
     h("div", { class: "card stat" }, stat(wkm, "km diese Woche", 1), stat(week.length, "Einheiten"), stat(all, "km gesamt", 1)),
     h("div", { class: "card" },
       h("div", { class: "row" }, lab("Datum", f.date), lab("Art", f.type)),
@@ -375,12 +406,14 @@ function viewJournal() {
       h("div", { style: "margin-top:14px" }, cta("Eintrag speichern", "plus", () => act(async () => {
         await store.add("run", { date: f.date.value || today(), type: f.type.value, km: num(f.km.value), min: num(f.min.value), feel: f.feel.value, note: f.note.value.trim() }); toast("Eintrag gespeichert"); rerender();
       }, msg))), msg),
+    list.length ? h("h2", {}, "Entwicklung") : null,
+    list.length ? h("div", { class: "card" },
+      h("div", { class: "wkb" }, wks.map((w, i) => h("div", { class: i === 7 ? "now" : "" }, h("b", {}, w.km ? fmtN(w.km, w.km < 10 ? 1 : 0) : ""), h("i", {}, h("u", { style: "--p:" + (w.km / wmax).toFixed(3) })), h("span", {}, w.l)))),
+      h("div", { class: "m", style: "margin-top:10px" }, "Kilometer pro Woche, die letzten acht Wochen. Die Zahl unten ist der Montag.")) : null,
+    list.length ? h("div", { class: "card stat rec" }, best(rec.longest ? fmtN(rec.longest, 2) : "-", "km längste Strecke"), best(rec.pace ? tpace(rec.pace) : "-", "bestes Tempo /km"), best(rec.km ? tpace(rec.km) : "-", "schnellster km"), best(rec.gain ? fmtP(rec.gain) : "-", "m meiste Höhe")) : null,
     h("h2", {}, "Verlauf"),
-    ...(list.length ? list.map(r => h("div", { class: "card item" },
-      h("div", {}, h("div", { class: "t" }, r.data.type + ", " + km1(num(r.data.km)) + " km"),
-        h("div", { class: "m" }, fmtDate(r.data.date) + "  |  " + (r.data.min ? r.data.min + " min  |  " + pace(num(r.data.min), num(r.data.km)) : "ohne Zeit") + (r.data.note ? "\n" + r.data.note : ""))),
-      h("button", { class: "btn danger sm", "aria-label": "Löschen", onclick: e => { if (confirm("Eintrag löschen?")) leave(e.currentTarget, () => store.remove(r.id)); } }, icon("trash")))) : [h("div", { class: "empty reveal" }, "Noch keine Einträge.")])
-  );
+    ...(list.length ? list.map(entry) : [h("div", { class: "empty reveal" }, "Noch keine Einträge.")])
+  ].filter(Boolean));
 }
 
 // ---------- Ernaehrung ----------
@@ -490,6 +523,7 @@ async function boot() {
     }
     await store.load();
     setupShell(); show(true);
+    trackRestore();
   } catch (e) { $app.textContent = ""; $app.append(h("div", { class: "auth" }, h("div", { class: "card" }, "Fehler beim Laden: " + (e.message || e)))); reveal($app, true); }
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

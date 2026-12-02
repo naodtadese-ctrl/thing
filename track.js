@@ -59,7 +59,7 @@ function tsay(text, tone) {
   if (!tvoiceOn() || !window.speechSynthesis) return;
   try { const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { }
 }
-const tspoken = s => { s = Math.round(s); const m = Math.floor(s / 60), x = s % 60; return (m ? m + (m === 1 ? " Minute " : " Minuten ") : "") + x; };
+const tspoken = s => { s = Math.round(s); const m = Math.floor(s / 60), x = s % 60; return m ? m + (m === 1 ? " Minute " : " Minuten ") + x : x + " Sekunden"; };
 
 // ---------- Aufnahme oeffnen ----------
 // plan: { name, km, coords:[[lat,lng],...], profile } oder null fuer freie Tour
@@ -111,6 +111,7 @@ function tsegs() { const out = []; let cur = null; TR.pts.forEach(p => { if (!cu
 function twatch() {
   if (T.watch != null) try { navigator.geolocation.clearWatch(T.watch); } catch (e) { }
   T.watch = navigator.geolocation.watchPosition(tfix, e => {
+    if (!T) return;
     T.gpsErr = e && e.code === 1 ? "denied" : "weak"; tui();
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
@@ -175,7 +176,7 @@ function tui() {
   let cur = "-"; const n = TR.pts.length;
   if (TR.status === "rec" && n > 1 && s - TR.pts[n - 1][2] < 8) { let i = n - 1; while (i > 0 && !TR.pts[i][3] && TR.pts[n - 1][2] - TR.pts[i][2] < 25) i--; const dd = TR.pts[n - 1][4] - TR.pts[i][4], dt = TR.pts[n - 1][2] - TR.pts[i][2]; if (dd > 20 && dt > 0) cur = tpace(dt / dd * 1000); }
   E.pace.textContent = cur;
-  E.avg.textContent = TR.dist > 50 ? tpace(s / TR.dist * 1000) + " /km" : "-";
+  const av = TR.dist > 50 ? tpace(s / TR.dist * 1000) : "-"; E.avg.textContent = av === "-" ? av : av + " /km";
   E.gain.textContent = Math.round(TR.gain) + " m";
   const g = E.gps, txt = g.lastChild;
   if (T.gpsErr === "denied") { g.className = "tk-gps bad"; txt.textContent = "Standort nicht erlaubt"; }
@@ -273,15 +274,16 @@ function runView(d, opt) {
   const sp = (d.splits || []).slice(), restKm = km - sp.length;
   const rows = sp.map((s, i) => ({ l: String(i + 1), s, p: s }));
   if (restKm > .05 && d.last > 0) rows.push({ l: fmtN(restKm, 2), s: d.last, p: d.last / restKm });
-  const slow = Math.max(...rows.map(r => r.p), 1), fast = Math.min(...rows.map(r => r.p));
+  const fast = Math.min(...rows.map(r => r.p));
   const f = { type: h("select", {}, ["Joggen", "Wandern", "Gehen", "Radfahren", "Anderes"].map(t => h("option", { selected: t === d.type }, t))), feel: h("select", {}, [["5", "Sehr gut"], ["4", "Gut"], ["3", "Mittel"], ["2", "Schwer"], ["1", "Schlecht"]].map(([v, t]) => h("option", { value: v, selected: v === String(d.feel || "4") }, t))), note: h("textarea", { placeholder: "Notizen: Wetter, Strecke, wie fühlte es sich an?" }, d.note || "") };
   const lab = (t, el) => h("div", { class: "f" }, h("label", {}, t), el);
   let elev = null;
   if (d.alt && d.alt.length > 5) { const lo = Math.min(...d.alt), hi = Math.max(...d.alt); if (hi - lo >= 8) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 300 70"); s.setAttribute("preserveAspectRatio", "none"); s.setAttribute("class", "elev"); const P = d.alt.map((a, i) => (i * 300 / (d.alt.length - 1)).toFixed(1) + "," + (64 - (a - lo) / (hi - lo) * 56).toFixed(1)); s.innerHTML = '<polygon points="0,70 ' + P.join(" ") + ' 300,70"/><polyline points="' + P.join(" ") + '"/>'; elev = h("div", {}, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" }, h("span", { class: "t" }, "Höhenprofil"), h("span", { class: "m", style: "margin:0" }, lo + " bis " + hi + " m")), s); } }
   const when = d.at ? new Date(d.at).toLocaleString("de-CH", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : fmtDate(d.date);
+  const back = () => { o.close(); setTimeout(() => { if (TR && !T) trackOpen(null, true); }, reduce ? 0 : 420); };
   const discard = () => { if (confirm("Aufnahme wirklich verwerfen? Sie wird nicht gespeichert.")) { tclear(); TR = null; o.close(); } };
   const save = () => act(async () => { await store.add("run", { ...d, type: f.type.value, feel: f.feel.value, note: f.note.value.trim() }); tclear(); TR = null; o.close(); toast("Tour gespeichert"); tab = "journal"; syncNav(); show(true); });
-  body.append(
+  body.append(...[
     opt.fresh ? null : h("button", { class: "btn ghost sm gp-x", onclick: () => o.close() }, icon("x"), "Schliessen"),
     h("div", { class: "plabel", style: "margin-top:" + (opt.fresh ? "8px" : "0") }, when),
     h("h1", {}, opt.fresh ? "Geschafft" : d.type),
@@ -292,15 +294,16 @@ function runView(d, opt) {
     opt.fresh ? h("div", { class: "card item" }, h("div", {}, h("div", { class: "t" }, "+" + runPoints(d) + " Punkte"), h("div", { class: "m" }, "Zählt für deinen Gipfel, deine Serie und die Abzeichen, sobald du speicherst.")), icon("mountains")) : null,
     d.plan ? h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" }, h("span", { class: "t" }, d.plan.name), h("span", { class: "m", style: "margin:0;white-space:nowrap" }, d.plan.done + " % abgelaufen")), h("div", { class: "bar" }, h("i", { style: "--p:" + (d.plan.done / 100).toFixed(2) })), h("div", { class: "m" }, "Geplant waren " + fmtN(d.plan.km, 1) + " km.")) : null,
     rows.length ? h("h2", {}, "Kilometer") : null,
-    rows.length ? h("div", { class: "card" }, h("div", { class: "spl" }, ...rows.map(r => h("div", { class: r.p === fast && rows.length > 1 ? "best" : "" }, h("span", {}, r.l), h("i", {}, h("u", { style: "width:" + Math.max(12, Math.round((1 - (r.p - fast) / Math.max(1, slow) ) * 100 * (fast / r.p))) + "%" })), h("b", {}, tpace(r.p))))), h("div", { class: "m", style: "margin-top:10px" }, "Zeit pro Kilometer. Je länger der Balken, desto schneller.")) : null,
+    rows.length ? h("div", { class: "card" }, h("div", { class: "spl" }, ...rows.map(r => h("div", { class: r.p === fast && rows.length > 1 ? "best" : "" }, h("span", {}, r.l), h("i", {}, h("u", { style: "width:" + Math.max(12, Math.round(fast / r.p * 100)) + "%" })), h("b", {}, tpace(r.p))))), h("div", { class: "m", style: "margin-top:10px" }, "Zeit pro Kilometer. Je länger der Balken, desto schneller.")) : null,
     elev ? h("div", { class: "card" }, elev) : null,
     d.gaps ? h("div", { class: "m", style: "margin:14px 2px 0" }, "Hinweis: " + d.gaps + (d.gaps === 1 ? " Lücke" : " Lücken") + " im GPS. Die App war zwischendurch im Hintergrund oder der Bildschirm aus, dort ist die Strecke gerade verbunden.") : null,
     opt.fresh ? h("h2", {}, "Eintrag") : null,
     opt.fresh ? h("div", { class: "card" }, h("div", { class: "row" }, lab("Art", f.type), lab("Gefühl", f.feel)), h("div", { style: "margin-top:12px" }, f.note),
-      h("div", { class: "row", style: "margin-top:16px;justify-content:space-between" }, cta("Speichern", "check", save), h("button", { class: "btn danger sm", onclick: discard }, icon("trash"), "  Verwerfen"))) : null,
+      h("div", { class: "row", style: "margin-top:16px;justify-content:space-between" }, cta("Speichern", "check", save), h("button", { class: "btn danger sm", onclick: discard }, icon("trash"), "  Verwerfen")),
+      h("div", { style: "margin-top:14px" }, h("button", { class: "btn ghost sm", onclick: back }, icon("arrow-u-up-left"), "  Doch noch nicht fertig, weiter aufzeichnen"))) : null,
     !opt.fresh && d.note ? h("div", { class: "card" }, h("div", { class: "m", style: "font-size:15px;color:var(--text)" }, d.note)) : null,
     !opt.fresh && pts.length > 1 ? h("div", { style: "margin-top:20px" }, h("button", { class: "btn ghost sm", onclick: () => gpx({ coords: pts.map(p => [p[0], p[1], 0]) }, d.type + " " + d.date) }, icon("download-simple"), "  Als GPX")) : null,
-    h("div", { style: "height:40px" }));
+    h("div", { style: "height:40px" })].filter(Boolean));
   requestAnimationFrame(() => { body.querySelectorAll(".reveal").forEach(e => e.classList.add("in-view")); body.querySelectorAll("[data-count]").forEach(countUp); });
   if (pts.length > 1) setTimeout(() => {
     if (!mapEl.isConnected) return;

@@ -27,3 +27,31 @@ Fünfter Tab: Kraft in Stufen (Liegestütze bis einarmig, Klimmzüge, Beine, Hü
 ## Fortschritt und Belohnungen
 
 Oben rechts in jeder Ansicht steht dein aktueller Gipfel mit Prozentzahl. Ein Tipp darauf öffnet den Fortschritt: Punkte, Serie, Wochenübersicht, Abzeichen, Kraft-Stufen und das Gipfelbuch. Punkte gibt es für Läufe, Growth-Einheiten, Gewohnheiten und eingetragene Mahlzeiten. Für jeden Gipfel kannst du dir selbst eine Belohnung festlegen. Die Punkte werden aus deinen Einträgen berechnet und laufen deshalb mit der Synchronisierung mit.
+
+## Tour aufzeichnen (GPS)
+
+Thing geht deine Tour auf der Karte mit, misst Strecke, Zeit, Tempo und Höhenmeter und legt sie am Ende im Journal ab.
+
+**Starten**
+- Ohne Route: Tab Routen, oben "Frei loslaufen". Oder Tab Journal, "Lauf aufzeichnen".
+- Mit Route: eine Route erzeugen und "Route starten" drücken. Bei gespeicherten Routen das runde Start-Symbol in der Zeile.
+- Beim ersten Mal fragt das iPhone, ob Thing den Standort verwenden darf. Erlauben, sonst geht es nicht.
+
+**Wichtig: App offen lassen, Bildschirm an.** Das iPhone gibt einer Web-App nur GPS, solange sie im Vordergrund ist und der Bildschirm leuchtet. Mit gesperrtem Handy in der Tasche zeichnet Thing nicht auf, anders als Strava. So klappt es trotzdem:
+- Thing hält den Bildschirm während der Aufnahme selbst wach. Als Home-Bildschirm-App geht das erst ab iOS 18.4. Bei älterem iOS vorher in den Einstellungen unter "Anzeige & Helligkeit" die automatische Sperre auf "Nie" stellen.
+- Vor dem Einstecken "Sperren" drücken. Der Bildschirm wird dunkel und zeigt nur Zeit und Distanz, Berührungen in der Tasche oder am Armband tun dann nichts. Entsperren: den Knopf unten knapp eine Sekunde halten.
+- Nicht die Seitentaste drücken und nicht in eine andere App wechseln. Passiert es doch, fehlt dieses Stück: Thing verbindet die Lücke gerade und erwähnt sie in der Zusammenfassung.
+- Wird die App geschlossen oder stürzt sie ab, ist die Aufnahme nicht weg. Beim nächsten Öffnen ist sie pausiert wieder da, mit "Weiter" geht es weiter.
+
+**Unterwegs**
+- Oben steht, wie gut das GPS ist. Unter freiem Himmel dauert es ein paar Sekunden bis "GPS gut".
+- "Pause" hält Zeit und Strecke an, "Weiter" setzt fort, "Beenden" (nur in der Pause) schliesst ab.
+- Jeden Kilometer gibt es einen Ton und eine Ansage mit Zeit und letztem Kilometer. Das Lautsprecher-Symbol schaltet die Ansage aus.
+- Mit Route: Die geplante Strecke ist gepunktet, deine gelaufene durchgezogen. Ab etwa 60 m Abstand warnt Thing, dass du neben der Route bist.
+- Wer die Karte verschiebt, holt sie mit dem Fadenkreuz oben rechts zurück auf die eigene Position.
+
+**Am Ende**
+Die Zusammenfassung zeigt Karte, Kilometer, Zeit, Tempo, Aufstieg, die Zeit jedes Kilometers, das Höhenprofil und neue Rekorde. Art, Gefühl und Notiz ergänzen, dann "Speichern". Zu früh beendet? Unten "weiter aufzeichnen".
+
+**Fortschritt**
+Gespeicherte Touren stehen im Journal mit kleiner Streckenvorschau, ein Tipp öffnet die Zusammenfassung wieder. Unter "Entwicklung" siehst du die Kilometer der letzten acht Wochen und deine Bestwerte. Jede Tour gibt 20 Punkte plus 15 pro Kilometer plus 1 pro 10 Höhenmeter und zählt für Gipfel, Serie und Abzeichen. Neu sind die Abzeichen "Aufgezeichnet" (erste GPS-Tour), "Routentreu" (geplante Route zu 90 % abgelaufen) und "Höhenflug" (500 Höhenmeter in einer Tour).
