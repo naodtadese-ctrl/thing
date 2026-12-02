@@ -23,3 +23,7 @@ Auf dem PC denselben Link oeffnen und mit demselben Konto anmelden: alles ist sy
 ## Growth
 
 Fünfter Tab: Kraft in Stufen (Liegestütze bis einarmig, Klimmzüge, Beine, Hüfte, Rumpf, Schulter), Mobilität mit Flows und geführtem Timer. Unter "Ausrüstung" stellst du ein, was du hast (Klimmzugstange, Kurzhantel, Stuhl, Wand). Der Fortschritt (Ziele, Stufen) wird wie alles andere gespeichert und synchronisiert. Übungsbilder: free-exercise-db (gemeinfrei).
+
+## Fortschritt und Belohnungen
+
+Oben rechts in jeder Ansicht steht dein aktueller Gipfel mit Prozentzahl. Ein Tipp darauf öffnet den Fortschritt: Punkte, Serie, Wochenübersicht, Abzeichen, Kraft-Stufen und das Gipfelbuch. Punkte gibt es für Läufe, Growth-Einheiten, Gewohnheiten und eingetragene Mahlzeiten. Für jeden Gipfel kannst du dir selbst eine Belohnung festlegen. Die Punkte werden aus deinen Einträgen berechnet und laufen deshalb mit der Synchronisierung mit.

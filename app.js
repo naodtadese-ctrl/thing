@@ -24,13 +24,15 @@ function h(tag, attrs, ...kids) {
 const icon = n => h("i", { class: "ph-light ph-" + n });
 // Primaerer Button mit Icon im eigenen Kreis
 const cta = (text, ic, onclick, extra) => h("button", { class: "btn" + (extra ? " " + extra : ""), onclick }, text, h("span", { class: "ic" }, icon(ic)));
-const today = () => new Date().toISOString().slice(0, 10);
+// Datum in Ortszeit (nicht UTC), damit Tage um Mitternacht richtig zaehlen
+const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const today = () => ymd(new Date());
 const fmtDate = d => { try { return new Date(d + "T12:00:00").toLocaleDateString("de-CH", { weekday: "short", day: "2-digit", month: "2-digit" }); } catch { return d; } };
 const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : 0; };
 const fmtN = (n, dec = 0) => (Math.round(n * Math.pow(10, dec)) / Math.pow(10, dec)).toFixed(dec).replace(".", ",");
 const km1 = n => fmtN(n, 1);
 const pace = (min, km) => { if (!km || !min) return "-"; const p = min / km; const m = Math.floor(p); const s = Math.round((p - m) * 60); return m + ":" + String(s).padStart(2, "0") + " min/km"; };
-function weekStart(d = new Date()) { const x = new Date(d); const day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day); return x.toISOString().slice(0, 10); }
+function weekStart(d = new Date()) { const x = new Date(d); const day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day); return ymd(x); }
 // Kennzahl, zaehlt beim Einblenden hoch
 const stat = (val, label, dec = 0, suf = "") => h("div", {}, h("b", { "data-count": val, "data-dec": dec, "data-suf": suf }, fmtN(val, dec) + suf), h("span", {}, label));
 
@@ -122,7 +124,7 @@ function setupShell() {
   mainEl = h("main");
   navEl = h("nav", {}, h("span", { class: "pill" }),
     TABS.map(([id, label, ic]) => h("button", { onclick: () => go(id), "aria-label": label }, icon(ic), h("span", {}, label))));
-  $app.append(h("div", { class: "bg" }, h("i"), h("i")), h("div", { class: "sp" }), mainEl, navEl);
+  $app.append(h("div", { class: "bg" }, h("i"), h("i")), h("div", { class: "sp" }), mainEl, h("div", { class: "sbar" }), navEl);
   syncNav();
 }
 function syncNav() {
@@ -136,7 +138,9 @@ function show(anim) {
   mainEl.dataset.anim = anim ? "1" : "0";
   mainEl.textContent = "";
   ({ routen: viewRoutes, journal: viewJournal, essen: viewFood, ziele: viewGoals, growth: viewGrowth })[tab]();
+  mainEl.append(progressChip());
   reveal(mainEl, !anim);
+  progressCheck();
 }
 function rerender() { const y = mainEl.scrollTop; show(false); mainEl.scrollTop = y; }
 async function act(fn, msgEl) {
@@ -454,8 +458,8 @@ function viewGoals() {
 function streak(id) {
   const days = new Set(store.of("habitlog").filter(l => l.data.habitId === id).map(l => l.data.date));
   let n = 0; const d = new Date();
-  if (!days.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
-  while (days.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
+  if (!days.has(ymd(d))) d.setDate(d.getDate() - 1);
+  while (days.has(ymd(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 

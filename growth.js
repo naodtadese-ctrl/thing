@@ -280,7 +280,7 @@ function growthPlayer(title, items, mode) {
   function quit() { if (confirm("Einheit beenden? Fortschritt dieser Einheit wird nicht gespeichert.")) { clearInterval(tm); if (wl) wl.release().catch(() => { }); o.close(); } }
   async function finish() {
     clearInterval(tm); if (wl) wl.release().catch(() => { });
-    const st = gstate(), ups = [];
+    const st = gstate(), ups = []; let upN = 0;
     items.forEach(it => {
       if (it.kind !== "s") return;
       const e = it.ex, r = results[e.id] || [], rng = e.reps || e.hold, t = it.target;
@@ -290,13 +290,13 @@ function growthPlayer(title, items, mode) {
       const trk = GROWTH.tracks.find(x => x.id === it.track), L = gLevel(trk);
       if (r.every(v => v >= t0v)) {
         if (t0v >= rng[1]) {
-          if (L && L.i < L.n - 1) { st.lvl[trk.id] = L.i + 1; st.tgt[L.list[L.i + 1]] = undefined; ups.push("Aufstieg: " + GX(L.list[L.i + 1]).name); }
+          if (L && L.i < L.n - 1) { st.lvl[trk.id] = L.i + 1; st.tgt[L.list[L.i + 1]] = undefined; ups.push("Aufstieg: " + GX(L.list[L.i + 1]).name); upN++; }
           else ups.push("Höchste Stufe in " + trk.label + " erreicht");
         } else { st.tgt[e.id] = Math.min(rng[1], t0v + (e.reps ? 1 : 5)); ups.push(e.name + ": nächstes Ziel " + st.tgt[e.id] + (e.reps ? " Wdh." : " Sek.")); }
       } else if (r.every(v => v < rng[0]) && L && L.i > 0) { st.lvl[trk.id] = L.i - 1; ups.push("Zurück auf " + GX(L.list[L.i - 1]).name + ", um sauber aufzubauen"); }
     });
     const mins = Math.max(1, Math.round((Date.now() - started) / 60000));
-    try { await gsave(); await store.add("gsess", { date: today(), name: title, mins, mode, n: items.length }); } catch (e) { }
+    try { await gsave(); await store.add("gsess", { date: today(), name: title, mins, mode, n: items.length, up: upN }); } catch (e) { }
     beep(880, 120); setTimeout(() => beep(1175, 200), 160);
     o.textContent = "";
     o.append(h("div", { class: "gp-in" },
