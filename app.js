@@ -132,7 +132,7 @@ function syncNav() {
   navEl.style.setProperty("--i", i);
   navEl.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
 }
-function go(id) { if (id === tab) return; tab = id; syncNav(); show(true); }
+function go(id) { if (id === tab) return; tab = id; if (updApply()) return; syncNav(); show(true); }
 function show(anim) {
   if (anim) mainEl.scrollTop = 0;
   mainEl.dataset.anim = anim ? "1" : "0";
@@ -524,7 +524,28 @@ async function boot() {
     await store.load();
     setupShell(); show(true);
     trackRestore();
+    try { if (sessionStorage.getItem("thing-upd")) { sessionStorage.removeItem("thing-upd"); toast("Neue Version geladen"); } } catch (e) { }
   } catch (e) { $app.textContent = ""; $app.append(h("div", { class: "auth" }, h("div", { class: "card" }, "Fehler beim Laden: " + (e.message || e)))); reveal($app, true); }
 }
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// ---------- Aktualisierung ----------
+// Bei jedem Oeffnen und jedem Zurueckholen der App wird nach einer neuen Version gefragt. Uebernimmt ein neuer Service Worker,
+// laedt die App einmal neu: sofort, wenn gerade nichts offen ist, sonst beim naechsten Tab-Wechsel. Nie waehrend einer Aufnahme,
+// einer Growth-Einheit oder einer Eingabe.
+let updWaiting = false;
+const updIdle = () => !(typeof TR !== "undefined" && TR) && !document.querySelector(".tk,.gp,.pcel") && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+function updApply() {
+  if (!updWaiting || !updIdle()) return false;
+  updWaiting = false;
+  try { sessionStorage.setItem("thing-tab", tab); sessionStorage.setItem("thing-upd", "1"); } catch (e) { }
+  location.reload(); return true;
+}
+try { const t = sessionStorage.getItem("thing-tab"); sessionStorage.removeItem("thing-tab"); if (t && TABS.some(x => x[0] === t)) tab = t; } catch (e) { }
+if ("serviceWorker" in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had) return; updWaiting = true; updApply(); });
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !updApply()) reg.update().catch(() => { }); });
+  }).catch(() => { });
+}
 boot();
