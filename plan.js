@@ -76,10 +76,10 @@ function planAll(row) {
 function planCards() {
   const row = store.of("plan")[0], msg = h("div", { class: "msg" });
   if (!row) {
-    const g = h("select", {}, PGOALS.map(x => h("option", { value: x[0], selected: x[0] === 10 }, x[1]))), wk = h("select", {}, [4, 6, 8, 10, 12, 16].map(n => h("option", { value: n, selected: n === 8 }, n + " Wochen"))), per = h("select", {}, [2, 3, 4].map(n => h("option", { value: n, selected: n === 3 }, n + " Läufe")));
+    const g = h("select", {}, PGOALS.map(x => h("option", { value: x[0], selected: x[0] === 10 }, x[1]))), wk = h("select", {}, [4, 6, 8, 10, 12, 16].map(n => h("option", { value: n, selected: n === 8 }, String(n)))), per = h("select", {}, [2, 3, 4].map(n => h("option", { value: n, selected: n === 3 }, String(n))));
     const lab = (t, el) => h("div", { class: "f" }, h("label", {}, t), el);
     return [h("div", { class: "card" }, h("div", { class: "t" }, "Trainingsplan"), h("div", { class: "m", style: "margin-bottom:14px" }, "Sag, wohin du willst. Thing legt dir Woche für Woche Läufe hin, passend zu dem, was du zuletzt gelaufen bist."),
-      h("div", { class: "row" }, lab("Ziel", g), lab("Dauer", wk), lab("Pro Woche", per)),
+      h("div", { class: "row" }, lab("Ziel", g), lab("Wochen", wk), lab("Läufe pro Woche", per)),
       h("div", { style: "margin-top:14px" }, cta("Plan erstellen", "strategy", () => act(async () => {
         const from = padd(today(), -28), base = Math.max(0, ...store.of("run").filter(r => r.data.date >= from).map(r => num(r.data.km)));
         await store.add("plan", planMake(num(g.value), num(wk.value), num(per.value), base)); toast("Plan erstellt"); rerender();

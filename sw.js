@@ -1,4 +1,4 @@
-const CACHE = "thing-v9";
+const CACHE = "thing-v10";
 const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "growth.js", "progress.js", "track.js", "plan.js", "growth-poses.js", "growth-fig.js", "growth-data.js", "icon.svg", "manifest.webmanifest",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "vendor/phosphor/style.css", "vendor/phosphor/Phosphor-Light.woff2",
   "vendor/fonts/plus-jakarta-sans-latin-wght-normal.woff2", "vendor/fonts/jetbrains-mono-latin-500-normal.woff2"];
