@@ -55,3 +55,17 @@ Die Zusammenfassung zeigt Karte, Kilometer, Zeit, Tempo, Aufstieg, die Zeit jede
 
 **Fortschritt**
 Gespeicherte Touren stehen im Journal mit kleiner Streckenvorschau, ein Tipp öffnet die Zusammenfassung wieder. Unter "Entwicklung" siehst du die Kilometer der letzten acht Wochen und deine Bestwerte. Jede Tour gibt 20 Punkte plus 15 pro Kilometer plus 1 pro 10 Höhenmeter und zählt für Gipfel, Serie und Abzeichen. Neu sind die Abzeichen "Aufgezeichnet" (erste GPS-Tour), "Routentreu" (geplante Route zu 90 % abgelaufen) und "Höhenflug" (500 Höhenmeter in einer Tour).
+
+## Training mit Ansage, Trainingsplan, Rekorde
+
+**Intervalle und Tempolauf**
+Im Journal unter "Intervalle und Tempolauf" auf "Auswählen" tippen und ein Training starten: Laufen und Gehen, Fahrtspiel, 6 x 400 m, 5 x 1000 m oder Tempolauf. Thing sagt unterwegs jeden Abschnitt an ("Schnell. 400 Meter.", "Traben. 1:30 Minuten.") und warnt kurz vor dem Wechsel. Die Aufnahme läuft normal mit. In der Zusammenfassung steht das Tempo jedes schnellen Abschnitts.
+
+**Trainingsplan**
+Unter Ziele das Ziel wählen (5 km, 10 km, 15 km oder Halbmarathon), die Dauer und wie oft du pro Woche läufst. Thing baut daraus einen Plan, der bei dem anfängt, was du in den letzten vier Wochen gelaufen bist: lockere Läufe, ein Training mit Ansage, ein langer Lauf, jede vierte Woche leichter, am Schluss der Ziellauf. Die Einheiten der Woche startest du direkt mit dem blauen Knopf. Sie werden von selbst abgehakt, auch wenn du einen passenden Lauf von Hand einträgst. Eine komplette Woche gibt 50 Punkte extra.
+
+**Gegen dich selbst**
+Startest du eine gespeicherte Route, die du schon einmal aufgezeichnet hast, zeigt Thing unterwegs, wie weit du vor oder hinter deinem letzten Lauf liegst, und sagt es bei jedem Kilometer. Die Zusammenfassung nennt den Unterschied.
+
+**Rekorde**
+Thing sucht in jedem aufgezeichneten Lauf die schnellsten 5 und 10 km am Stück. Die Bestzeiten stehen im Journal unter "Entwicklung". Neue Abzeichen: Flotte Fünf (5 km unter 30 Minuten), Flotte Zehn (10 km unter 60 Minuten), Planmässig, Am Ziel.

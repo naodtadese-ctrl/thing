@@ -362,3 +362,14 @@ nav button:active{transform:scale(.9);transition-duration:.1s}
 .wkb span{display:block;font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap}
 .wkb .now u{background:linear-gradient(0deg,#2c56c9,#5b8bff 70%,#cfe0ff)}
 .wkb .now b,.wkb .now span{color:var(--ice)}
+
+/* Training mit Ansage und Trainingsplan */
+.tk-plan .m{margin-top:6px}
+.tk-wo.fast .t{color:#fff}
+.tk-wo.fast .bar i{background:linear-gradient(90deg,#5b8bff,#cfe0ff)}
+.tk-wo .bar i,.tk-plan .bar i{transition:transform .5s linear}
+.pls{display:flex;align-items:center;gap:12px;padding:8px 0;color:var(--text);font-size:15px}
+.pls i{display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid var(--line2);font-size:12px;font-style:normal;color:#fff}
+.pls.on{color:var(--muted)}
+.pls.on>i{background:var(--blue);border-color:var(--blue)}
+.chk .n .m{text-decoration:none}

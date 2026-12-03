@@ -21,6 +21,9 @@ function pcalc() {
     ups += r.data.up || 0; mins += m;
   });
   logs.forEach(r => { const d = D(r.data.date); d.xp += 5; d.act = true; });
+  let ps = { weeks: [], goal: 0 }; try { ps = planStats(); } catch (e) { }
+  ps.weeks.forEach(d => { D(d).xp += 50; });
+  const rr = runRecords(runs);
   const mc = {}; meals.forEach(r => { mc[r.data.date] = (mc[r.data.date] || 0) + 1; });
   Object.keys(mc).forEach(d => { D(d).xp += Math.min(3, mc[d]) * 5; });
 
@@ -46,7 +49,7 @@ function pcalc() {
   while (idx < PEAKS.length && xp >= base + PEAKS[idx][1]) { base += PEAKS[idx][1]; idx++; }
   const done = idx >= PEAKS.length, cur = Math.min(idx, PEAKS.length - 1);
   const into = done ? PEAKS[cur][1] : xp - base, need = PEAKS[cur][1];
-  return { day, xp, wxp, lxp, streak, best, km, longest, runs: runs.length, kraftN, mobN, ups, mins, logs: logs.length, mealDays: Object.keys(mc).length, actDays: act.length, all3, cw, gpsN, planOk, gainBest,
+  return { day, xp, wxp, lxp, streak, best, km, longest, runs: runs.length, kraftN, mobN, ups, mins, logs: logs.length, mealDays: Object.keys(mc).length, actDays: act.length, all3, cw, gpsN, planOk, gainBest, planWeeks: ps.weeks.length, planGoal: ps.goal, k5: rr.k5, k10: rr.k10,
     peaksDone: idx, cur, into, need, pct: Math.min(1, into / need), allDone: done };
 }
 
@@ -57,6 +60,10 @@ const BADGES = [
   ["gps1", "navigation-arrow", "Aufgezeichnet", "Erste Tour mit GPS aufgezeichnet", s => [s.gpsN, 1]],
   ["plan1", "flag-checkered", "Routentreu", "Eine geplante Route zu 90 % abgelaufen", s => [s.planOk, 1]],
   ["hm500", "mountains", "Höhenflug", "500 Höhenmeter in einer Tour", s => [s.gainBest, 500]],
+  ["t5", "timer", "Flotte Fünf", "5 km in unter 30 Minuten", s => [s.k5 && s.k5 < 1800 ? 1 : 0, 1]],
+  ["t10", "rocket-launch", "Flotte Zehn", "10 km in unter 60 Minuten", s => [s.k10 && s.k10 < 3600 ? 1 : 0, 1]],
+  ["pw1", "calendar-dots", "Planmässig", "Eine Woche des Trainingsplans komplett", s => [s.planWeeks, 1]],
+  ["pgoal", "trophy", "Am Ziel", "Ziellauf des Trainingsplans geschafft", s => [s.planGoal, 1]],
   ["tot50", "path", "50 Kilometer", "50 km insgesamt", s => [s.km, 50]],
   ["tot100", "road-horizon", "100 Kilometer", "100 km insgesamt", s => [s.km, 100]],
   ["tot250", "globe-hemisphere-west", "250 Kilometer", "250 km insgesamt", s => [s.km, 250]],
@@ -230,7 +237,7 @@ function viewProgress() {
 
       h("h2", {}, "So gibt es Punkte"),
       h("div", { class: "card" }, h("div", { class: "m", style: "font-size:14px;line-height:1.7" },
-        "Lauf oder Wanderung: 20 Punkte plus 15 pro Kilometer\nMit GPS aufgezeichnet: dazu 1 Punkt pro 10 Höhenmeter\nKrafteinheit in Growth: bis 100 Punkte, je nach Dauer\nMobilitäts-Flow: bis 50 Punkte, je nach Dauer\nAufstieg auf eine schwerere Übung: 50 Punkte\nGewohnheit abgehakt: 5 Punkte\nMahlzeit eingetragen: 5 Punkte, höchstens 15 pro Tag\nSerie ab dem dritten Tag: 10 Punkte extra pro Tag\n\nLöschst du einen Eintrag, verschwinden auch seine Punkte.")),
+        "Lauf oder Wanderung: 20 Punkte plus 15 pro Kilometer\nMit GPS aufgezeichnet: dazu 1 Punkt pro 10 Höhenmeter\nKomplette Woche im Trainingsplan: 50 Punkte\nKrafteinheit in Growth: bis 100 Punkte, je nach Dauer\nMobilitäts-Flow: bis 50 Punkte, je nach Dauer\nAufstieg auf eine schwerere Übung: 50 Punkte\nGewohnheit abgehakt: 5 Punkte\nMahlzeit eingetragen: 5 Punkte, höchstens 15 pro Tag\nSerie ab dem dritten Tag: 10 Punkte extra pro Tag\n\nLöschst du einen Eintrag, verschwinden auch seine Punkte.")),
       h("div", { style: "height:40px" }));
     requestAnimationFrame(() => {
       body.querySelectorAll(".reveal").forEach(e => { e.classList.add("in-view"); if (again) e.classList.add("instant"); });

@@ -63,11 +63,13 @@ const tspoken = s => { s = Math.round(s); const m = Math.floor(s / 60), x = s % 
 
 // ---------- Aufnahme oeffnen ----------
 // plan: { name, km, coords:[[lat,lng],...], profile } oder null fuer freie Tour
-function trackOpen(plan, restored) {
+// wo: Training mit Ansage { key, name, steps: [{ t, k: "fast"|"easy", sec oder m }], ps } (siehe plan.js)
+function trackOpen(plan, restored, wo) {
   if (T) return;
   if (!navigator.geolocation) { toast("Dieses Gerät gibt keinen Standort frei"); return; }
   if (!restored) TR = { v: 1, status: "ready", type: plan && plan.profile === "wandern" ? "Wandern" : "Joggen", plan: plan ? { name: plan.name || "Route", km: plan.km, coords: plan.coords.map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]) } : null,
-    t0: 0, pausedMs: 0, pauseAt: 0, pts: [], dist: 0, gain: 0, loss: 0, splits: [], splitStart: 0, gaps: 0, lastWall: 0, savedAt: 0 };
+    t0: 0, pausedMs: 0, pauseAt: 0, pts: [], dist: 0, gain: 0, loss: 0, splits: [], splitStart: 0, gaps: 0, lastWall: 0, savedAt: 0,
+    wo: wo ? { key: wo.key, name: wo.name, steps: wo.steps, ps: wo.ps || null, i: 0, s0: 0, d0: 0, pre: false, res: [] } : null, ghost: plan ? tghost(plan) : null };
   T = { follow: true, brk: !!restored, altS: null, altRef: null, offN: 0, offWarned: false, doneSaid: false, last: null, els: {}, seenN: 0 };
   if (TR.plan) { T.dense = tdense(TR.plan.coords, 20); T.seen = new Uint8Array(T.dense.length); TR.pts.forEach(p => tplan(p, true)); }
 
@@ -78,12 +80,13 @@ function trackOpen(plan, restored) {
   E.x = h("button", { class: "tk-ic", "aria-label": "Schliessen", onclick: tcancel }, icon("x"));
   E.voice = h("button", { class: "tk-ic", "aria-label": "Ansagen ein oder aus", onclick: () => { const on = !tvoiceOn(); try { localStorage.setItem("thing-voice", on ? "1" : "0"); } catch (e) { } E.voice.firstChild.className = "ph-light ph-" + (on ? "speaker-high" : "speaker-slash"); toast(on ? "Ansage pro Kilometer ein" : "Ansagen aus"); if (on) tsay("Ansagen ein."); else try { speechSynthesis.cancel(); } catch (e) { } } }, icon(tvoiceOn() ? "speaker-high" : "speaker-slash"));
   const big = (k, label) => h("div", {}, E[k] = h("b", {}, "0"), h("span", {}, label));
-  E.planBox = TR.plan ? h("div", { class: "tk-plan" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap;align-items:baseline" }, h("span", { class: "t" }, TR.plan.name), E.rest = h("span", { class: "m", style: "margin:0;white-space:nowrap" }, "")), h("div", { class: "bar" }, E.pbar = h("i", { style: "--p:0" }))) : null;
+  E.planBox = TR.plan ? h("div", { class: "tk-plan" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap;align-items:baseline" }, h("span", { class: "t" }, TR.plan.name), E.rest = h("span", { class: "m", style: "margin:0;white-space:nowrap" }, "")), h("div", { class: "bar" }, E.pbar = h("i", { style: "--p:0" })), TR.ghost ? E.gh = h("div", { class: "m" }, "") : null) : null;
+  E.woBox = TR.wo ? h("div", { class: "tk-plan tk-wo" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap;align-items:baseline" }, E.wt = h("span", { class: "t" }, TR.wo.name), E.wr = h("span", { class: "m", style: "margin:0;white-space:nowrap" }, "")), h("div", { class: "bar" }, E.wbar = h("i", { style: "--p:0" })), E.wn = h("div", { class: "m" }, "")) : null;
   E.hint = h("div", { class: "tk-hint" });
   E.btns = h("div", { class: "tk-btns" });
   o.append(mapEl,
     h("div", { class: "tk-top" }, E.x, E.gps, h("div", { style: "display:flex;gap:8px" }, E.voice, E.rec)),
-    h("div", { class: "tk-panel in-view" }, E.planBox,
+    h("div", { class: "tk-panel in-view" }, E.planBox, E.woBox,
       h("div", { class: "tk-big" }, big("dist", "Kilometer"), big("time", "Zeit"), big("pace", "Tempo /km")),
       h("div", { class: "tk-sub" }, h("span", {}, "Schnitt ", E.avg = h("b", {}, "-")), h("span", {}, "Aufstieg ", E.gain = h("b", {}, "0 m"))),
       E.hint, E.btns));
@@ -102,7 +105,7 @@ function trackOpen(plan, restored) {
   setTimeout(() => m.invalidateSize(), reduce ? 50 : 520);
 
   twatch();
-  T.timer = setInterval(() => { tui(); tpersist(); }, 500);
+  T.timer = setInterval(() => { two(); tui(); tpersist(); }, 500);
   T.vis = () => { if (document.visibilityState === "visible" && T) { twake(); twatch(); } else tpersist(true); };
   document.addEventListener("visibilitychange", T.vis);
   window.addEventListener("pagehide", T.hide = () => tpersist(true));
@@ -147,9 +150,10 @@ function tfix(pos) {
   while (TR.dist >= (TR.splits.length + 1) * 1000) {
     const k = TR.splits.length + 1, fr = (k * 1000 - before) / d, tc = prev[2] + fr * (t - prev[2]), sp = tc - TR.splitStart;
     TR.splits.push(+sp.toFixed(1)); TR.splitStart = tc;
-    tsay("Kilometer " + k + ". Zeit " + tspoken(tc) + ". Letzter Kilometer " + tspoken(sp) + ".", 988);
+    let vs = ""; if (TR.ghost && k * 1000 <= TR.ghost.m) { const df = tc - tghostAt(TR.ghost, k * 1000); vs = Math.abs(df) < 3 ? " Gleichauf mit deinem letzten Lauf." : " " + tspoken(Math.abs(df)) + (Math.abs(df) < 60 ? " Sekunden" : "") + (df < 0 ? " vor" : " hinter") + " deinem letzten Lauf."; }
+    tsay("Kilometer " + k + ". Zeit " + tspoken(tc) + ". Letzter Kilometer " + tspoken(sp) + "." + vs, 988);
   }
-  add(false); tplan(p); tui();
+  add(false); tplan(p); two(); tui();
 }
 // Abgleich mit der geplanten Route: besuchte Abschnitte merken, Abstand zur Route pruefen
 function tplan(p, quiet) {
@@ -189,6 +193,18 @@ function tui() {
   else if (!f || tnow() - f.w > 15000) { g.className = "tk-gps"; txt.textContent = f ? "GPS-Signal verloren" : "Suche GPS"; }
   else { const q = f.acc <= 12 ? "gut" : f.acc <= 40 ? "mittel" : "schwach"; g.className = "tk-gps " + (f.acc <= 12 ? "ok" : f.acc <= 40 ? "mid" : "bad"); txt.textContent = "GPS " + q + ", " + Math.round(f.acc) + " m"; }
   if (TR.plan) { const rest = Math.max(0, TR.plan.km * 1000 - TR.dist); E.rest.textContent = rest > 0 ? "noch " + tkm(rest, 1) + " km" : "Distanz erreicht"; E.pbar.style.setProperty("--p", Math.min(1, TR.dist / (TR.plan.km * 1000)).toFixed(3)); }
+  if (E.gh) { const g = TR.ghost; let t = "Dein Lauf vom " + fmtDate(g.date) + ": " + tclock(g.sec); if (TR.status !== "ready" && TR.dist > 100 && TR.dist <= g.m) { const df = s - tghostAt(g, TR.dist); t = Math.abs(df) < 3 ? "Gleichauf mit deinem Lauf vom " + fmtDate(g.date) : tclock(Math.abs(df)) + (df < 0 ? " vor" : " hinter") + " deinem Lauf vom " + fmtDate(g.date); } E.gh.textContent = t; }
+  if (TR.wo) {
+    const w = TR.wo, st = w.steps[w.i];
+    if (!st) { E.wt.textContent = "Programm geschafft"; E.wr.textContent = ""; E.wbar.style.setProperty("--p", 1); E.wn.textContent = w.name + ". Lauf locker aus und beende, wenn du magst."; E.woBox.className = "tk-plan tk-wo"; }
+    else {
+      const left = Math.max(0, st.m ? st.m - (TR.dist - w.d0) : st.sec - (s - w.s0)), tot = st.m || st.sec, nx = w.steps[w.i + 1];
+      E.wt.textContent = st.t; E.wr.textContent = TR.status === "ready" ? wdur(st) : "noch " + (st.m ? (left >= 1000 ? tkm(left, 1) + " km" : Math.round(left) + " m") : tclock(left));
+      E.wbar.style.setProperty("--p", (1 - left / tot).toFixed(3));
+      E.wn.textContent = (w.steps.length > 1 ? "Schritt " + (w.i + 1) + " von " + w.steps.length + (nx ? ", danach " + nx.t + " " + wdur(nx) : ", dann geschafft") : w.name);
+      E.woBox.className = "tk-plan tk-wo" + (st.k === "fast" ? " fast" : "");
+    }
+  }
   let hint = "";
   if (T.gpsErr === "denied") hint = "Thing darf den Standort nicht lesen. Erlaube ihn in den Einstellungen deines iPhones bei den Ortungsdiensten und öffne die App neu.";
   else if (TR.status === "ready") hint = !f ? "Warte auf das GPS-Signal. Im Freien geht es am schnellsten." : f.acc > 40 ? "Das Signal ist noch ungenau. Du kannst trotzdem starten." : "Bereit. Lass die App offen und den Bildschirm an, sonst bekommt sie kein GPS.";
@@ -207,7 +223,7 @@ function tbtns() {
 }
 function tstart() {
   TR.status = "rec"; TR.t0 = tnow(); TR.pausedMs = 0; TR.lastWall = TR.t0;
-  twake(); tsay("Los geht's.", 660);
+  twake(); tsay("Los geht's." + (TR.wo && TR.wo.steps[0] ? " " + wsay(TR.wo.steps[0]) : ""), 660);
   const f = T.last; if (f && f.acc <= 40 && tnow() - f.w < 10000) tfix({ coords: { latitude: f.lat, longitude: f.lng, accuracy: f.acc, altitude: f.alt, altitudeAccuracy: f.altAcc, speed: null } });
   tpersist(true); tbtns(); tui();
 }
@@ -237,13 +253,48 @@ function tlock() {
 }
 
 // ---------- Beenden und Zusammenfassung ----------
+// ---------- Training mit Ansage: Schritte nach Zeit oder Strecke ----------
+const wdur = st => st.m ? (st.m >= 1000 ? fmtN(st.m / 1000, st.m % 1000 ? 1 : 0) + " km" : st.m + " m") : (st.sec >= 60 ? (st.sec % 60 ? tclock(st.sec) + " min" : st.sec / 60 + " min") : st.sec + " s");
+const wsay = st => st.t + ". " + (st.m ? (st.m >= 1000 ? fmtN(st.m / 1000, st.m % 1000 ? 1 : 0) + " Kilometer" : st.m + " Meter") : (st.sec >= 60 ? Math.floor(st.sec / 60) + (st.sec < 120 ? " Minute" : " Minuten") + (st.sec % 60 ? " " + st.sec % 60 : "") : st.sec + " Sekunden")) + ".";
+function two() {
+  const w = TR && TR.wo; if (!w || !T || TR.status !== "rec" || w.i >= w.steps.length) return;
+  const st = w.steps[w.i], s = tsecs(), el = s - w.s0, dd = TR.dist - w.d0, left = st.m ? st.m - dd : st.sec - el;
+  if (!w.pre && left > 0 && (st.m ? (st.m >= 3000 ? left <= 1000 : st.m >= 600 && left <= 200) : st.sec >= 60 && left <= 10)) { w.pre = true; tsay(st.m ? (st.m >= 3000 ? "Noch ein Kilometer." : "Noch 200 Meter.") : "Noch 10 Sekunden.", 740); }
+  if (left > 0) return;
+  w.res.push({ k: st.k, t: st.t, sec: Math.round(el), m: Math.round(dd) });
+  w.i++; w.s0 = st.sec ? w.s0 + st.sec : s; w.d0 = TR.dist; w.pre = false;
+  const nx = w.steps[w.i];
+  tsay(nx ? wsay(nx) : (w.steps.length > 1 ? "Programm geschafft. Stark." : "Ziel erreicht. Stark."), nx && nx.k === "fast" ? 1175 : 660); tpersist(true);
+}
+// ---------- Gegen dich selbst: letzter aufgezeichneter Lauf auf derselben Route ----------
+function tghost(plan) {
+  try {
+    const c = store.of("run").filter(r => r.data.gps && r.data.plan && r.data.plan.name === (plan.name || "Route") && Math.abs(r.data.plan.km - plan.km) < plan.km * .1 && r.data.plan.done >= 80 && num(r.data.km) >= 1 && r.data.sec > 0)
+      .sort((a, b) => (b.data.at || "").localeCompare(a.data.at || ""))[0];
+    if (!c) return null; const d = c.data, cum = [0]; (d.splits || []).forEach(x => cum.push(cum[cum.length - 1] + x));
+    return { date: d.date, m: Math.round(num(d.km) * 1000), sec: d.sec, cum };
+  } catch (e) { return null; }
+}
+// Zeit des frueheren Laufs bei m Metern (zwischen den Kilometerzeiten gleichmaessig verteilt)
+function tghostAt(g, m) {
+  if (m >= g.m) return g.sec;
+  const k = Math.min(Math.floor(m / 1000), g.cum.length - 1), a = g.cum[k], full = k + 1 < g.cum.length, b = full ? g.cum[k + 1] : g.sec, end = full ? (k + 1) * 1000 : g.m;
+  return a + (b - a) * (m - k * 1000) / Math.max(1, end - k * 1000);
+}
+// Vergleich fuer die Zusammenfassung: Zeit bei der gemeinsamen Strecke
+function tvs(sec) {
+  const g = TR.ghost; if (!g || TR.dist < g.m * .9) return null;
+  let mine = sec, at = TR.dist; if (TR.dist > g.m) { const p = TR.pts.find(x => x[4] >= g.m); if (p) { mine = p[2]; at = g.m; } }
+  return { date: g.date, diff: Math.round(mine - tghostAt(g, at)) };
+}
 function trackData() {
   const sec = tsecs(), end = TR.status === "rec" ? tnow() : TR.pauseAt, pts = TR.pts;
   const alts = pts.filter(p => p[5] != null), N = 60, alt = [];
   if (alts.length >= 10) for (let i = 0; i < N; i++) alt.push(alts[Math.round(i * (alts.length - 1) / (N - 1))][5]);
   return { date: ymd(new Date(TR.t0)), type: TR.type, km: +(TR.dist / 1000).toFixed(2), min: +(sec / 60).toFixed(1), feel: "4", note: "", gps: 1, sec: Math.round(sec), el: Math.round((end - TR.t0) / 1000),
     gain: Math.round(TR.gain), loss: Math.round(TR.loss), splits: TR.splits.map(Math.round), last: +(sec - TR.splitStart).toFixed(0), track: tsegs().map(s => tenc(tsimplify(s, 3))).join(" "), alt, at: new Date(TR.t0).toISOString(),
-    plan: TR.plan ? { name: TR.plan.name, km: +TR.plan.km.toFixed(2), done: T && T.dense ? Math.round(T.seenN / T.dense.length * 100) : 0 } : null, gaps: TR.gaps };
+    plan: TR.plan ? { name: TR.plan.name, km: +TR.plan.km.toFixed(2), done: T && T.dense ? Math.round(T.seenN / T.dense.length * 100) : 0 } : null, gaps: TR.gaps,
+    wo: TR.wo ? { key: TR.wo.key, name: TR.wo.name, n: TR.wo.steps.length, done: TR.wo.i, res: TR.wo.res.filter(r => r.k === "fast").slice(0, 40) } : null, ps: TR.wo && TR.wo.ps || null, vs: tvs(sec) };
 }
 function tfinish() {
   if (!T || !TR) return;
@@ -253,8 +304,16 @@ function tfinish() {
   runView(data, { fresh: true, plan });
 }
 const runPoints = d => 20 + Math.round(num(d.km) * 15) + Math.round((d.gain || 0) / 10);
+// schnellste n Kilometer am Stueck: aus den Kilometerzeiten, bei Eintraegen von Hand aus dem Schnitt
+function runBest(d, n) {
+  const sp = d.splits || []; let b = 0;
+  for (let i = 0; i + n <= sp.length; i++) { let s = 0; for (let j = i; j < i + n; j++) s += sp[j]; if (!b || s < b) b = s; }
+  if (!b && !d.gps && num(d.km) >= n && num(d.min) > 0) b = num(d.min) * 60 * n / num(d.km);
+  return Math.round(b);
+}
 function runRecords(list) {
-  const r = { longest: 0, pace: 0, km: 0, gain: 0 };
+  const r = { longest: 0, pace: 0, km: 0, gain: 0, k5: 0, k10: 0 };
+  list.forEach(x => { const d = x.data || x; [5, 10].forEach(n => { const b = runBest(d, n); if (b && (!r["k" + n] || b < r["k" + n])) r["k" + n] = b; }); });
   list.forEach(x => { const d = x.data || x, k = num(d.km), m = num(d.min); r.longest = Math.max(r.longest, k); if (k >= 1 && m > 0) { const p = m * 60 / k; if (!r.pace || p < r.pace) r.pace = p; } (d.splits || []).forEach(s => { if (s > 0 && (!r.km || s < r.km)) r.km = s; }); r.gain = Math.max(r.gain, d.gain || 0); });
   return r;
 }
@@ -281,7 +340,9 @@ function runView(d, opt) {
     if (km >= 1 && secs > 0 && rec.pace && secs / km < rec.pace) tags.push("Schnellstes Tempo");
     const bk = Math.min(...(d.splits && d.splits.length ? d.splits : [Infinity])); if (isFinite(bk) && rec.km && bk < rec.km) tags.push("Schnellster Kilometer");
     if ((d.gain || 0) >= 30 && d.gain > rec.gain) tags.push("Meiste Höhenmeter");
+    [5, 10].forEach(n => { const b = runBest(d, n); if (b && rec["k" + n] && b < rec["k" + n]) tags.push("Schnellste " + n + " km"); });
   }
+  const wres = ((d.wo && d.wo.res) || []).filter(r => r.m > 30 && r.sec > 0).map(r => ({ p: r.sec / r.m * 1000 })), wfast = Math.min(...wres.map(r => r.p));
   const mapEl = h("div", { class: "sum-map" });
   const sp = (d.splits || []).slice(), restKm = km - sp.length;
   const rows = sp.map((s, i) => ({ l: String(i + 1), s, p: s }));
@@ -305,6 +366,10 @@ function runView(d, opt) {
     h("div", { class: "card stat sum" }, stat(km, "Kilometer", 2), h("div", {}, h("b", {}, tclock(secs)), h("span", {}, "Zeit")), h("div", {}, h("b", {}, km > .05 && secs ? tpace(secs / km) : "-"), h("span", {}, "Tempo /km")),
       stat(d.gain || 0, "m Aufstieg"), rows.length && sp.length ? h("div", {}, h("b", {}, tpace(Math.min(...sp))), h("span", {}, "schnellster km")) : null, d.el && d.el - secs > 20 ? h("div", {}, h("b", {}, tclock(d.el)), h("span", {}, "mit Pausen")) : null),
     opt.fresh ? h("div", { class: "card item" }, h("div", {}, h("div", { class: "t" }, "+" + runPoints(d) + " Punkte"), h("div", { class: "m" }, "Zählt für deinen Gipfel, deine Serie und die Abzeichen, sobald du speicherst.")), icon("mountains")) : null,
+    wres.length || d.wo ? h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" }, h("span", { class: "t" }, d.wo.name), h("span", { class: "m", style: "margin:0;white-space:nowrap" }, d.wo.done >= d.wo.n ? "geschafft" : d.wo.done + " von " + d.wo.n + " Schritten")),
+      wres.length ? h("div", { class: "spl", style: "margin-top:10px" }, ...wres.map((r, i) => h("div", { class: r.p === wfast && wres.length > 1 ? "best" : "" }, h("span", {}, String(i + 1)), h("i", {}, h("u", { style: "width:" + Math.max(12, Math.round(wfast / r.p * 100)) + "%" })), h("b", {}, tpace(r.p))))) : null,
+      wres.length ? h("div", { class: "m", style: "margin-top:10px" }, "Tempo pro Kilometer in den schnellen Abschnitten.") : null) : null,
+    d.vs ? h("div", { class: "card item" }, h("div", {}, h("div", { class: "t" }, Math.abs(d.vs.diff) < 3 ? "Gleich schnell wie beim letzten Mal" : tclock(Math.abs(d.vs.diff)) + (d.vs.diff < 0 ? " schneller" : " langsamer") + " als beim letzten Mal"), h("div", { class: "m" }, "Verglichen mit deinem Lauf vom " + fmtDate(d.vs.date) + " auf dieser Route.")), icon(d.vs.diff < 0 ? "trend-up" : "timer")) : null,
     d.plan ? h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap" }, h("span", { class: "t" }, d.plan.name), h("span", { class: "m", style: "margin:0;white-space:nowrap" }, d.plan.done + " % abgelaufen")), h("div", { class: "bar" }, h("i", { style: "--p:" + (d.plan.done / 100).toFixed(2) })), h("div", { class: "m" }, "Geplant waren " + fmtN(d.plan.km, 1) + " km.")) : null,
     rows.length ? h("h2", {}, "Kilometer") : null,
     rows.length ? h("div", { class: "card" }, h("div", { class: "spl" }, ...rows.map(r => h("div", { class: r.p === fast && rows.length > 1 ? "best" : "" }, h("span", {}, r.l), h("i", {}, h("u", { style: "width:" + Math.max(12, Math.round(fast / r.p * 100)) + "%" })), h("b", {}, tpace(r.p))))), h("div", { class: "m", style: "margin-top:10px" }, "Zeit pro Kilometer. Je länger der Balken, desto schneller.")) : null,

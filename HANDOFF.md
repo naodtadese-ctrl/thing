@@ -87,6 +87,15 @@ Eine Web-App bekommt auf dem iPhone nur GPS, solange sie im Vordergrund offen is
 
 Wenn dem Nutzer das nicht reicht, ist der ehrliche Weg eine echte iOS-App (zum Beispiel die Web-App in Capacitor verpackt, mit Hintergrund-Ortung). Das braucht einen Mac mit Xcode und ein Apple-Entwicklerkonto.
 
+## Training, Plan, Rekorde, Vergleich (3. Dezember, `plan.js`, Cache `thing-v9`)
+
+- **Training mit Ansage:** `WOS` in `plan.js` hält die Vorlagen (`lg`, `fs`, `i400`, `i1000`, `tempo`), `woMake(key)` baut die Schritte `{ t, k: "fast"|"easy", sec oder m }`. `trackOpen(plan, restored, wo)` nimmt das Training als drittes Argument, `TR.wo` hält den Stand (`i, s0, d0, pre, res`). `two()` in `track.js` schaltet die Schritte weiter (aus Timer und `tfix`), `wsay()` formuliert die Ansage. Auswahl: `viewWorkouts()`, Karte im Journal.
+- **Trainingsplan:** Eintrag `kind: "plan"`, erzeugt von `planMake(goalKm, weeks, per, base)`. `planWeek(p, wi)` rechnet aus den Läufen aus, was erledigt ist (zuerst über `data.ps`, dann über Kilometer oder `wo.key`), gespeichert wird davon nichts. `planCards()` liefert die Karten für Ziele, `planStats()` die kompletten Wochen für `pcalc()` (je 50 Punkte).
+- **Gegen dich selbst:** `tghost(plan)` sucht den letzten GPS-Lauf mit gleichem Routennamen, `tghostAt()` dessen Zeit bei einer Strecke, `tvs()` den Vergleich für die Zusammenfassung (`data.vs`).
+- **Rekorde:** `runBest(d, n)` findet die schnellsten n Kilometer am Stück aus `splits`, `runRecords` liefert `k5` und `k10`. Abzeichen `t5`, `t10`, `pw1`, `pgoal` (jetzt 25).
+- Test: `tests/test_training.py` (Port 8773) spielt alle vier durch.
+- Nicht geprüft: echtes iPhone, und ob die Ansagen bei gesperrtem Bildschirm kommen (vermutlich nicht, siehe Grenze oben).
+
 ## Aufbau des Projekts
 
 Vanilla JavaScript, kein Framework, kein Build. Klassische `<script>`-Dateien (keine Module, damit `index.html` auch per Doppelklick läuft). Die Reihenfolge in `index.html` ist wichtig, weil die Dateien globale Namen voneinander benutzen:
@@ -100,6 +109,7 @@ growth-fig.js              Zeichnen und Animieren der Figuren (window.Fig)
 growth.js                  Growth-Ansicht, Timer, Aufstieg
 progress.js                Punkte, Gipfel, Abzeichen, Belohnungen
 track.js                   Live-Aufzeichnung, Zusammenfassung, Bestwerte, Punkte je Lauf
+plan.js                    Trainings mit Ansage und Trainingsplan
 app.js                     Helfer, Speicher, Navigation, Routen, Journal, Essen, Ziele, Start
 ```
 
@@ -122,6 +132,7 @@ Weitere Dateien: `style.css`, `sw.js` (Service Worker, erst Netz, dann Cache), `
 | kind | data |
 |---|---|
 | `run` | `date, type, km, min, feel, note`. Neu mit GPS zusätzlich: `gps: 1, sec, el, gain, loss, splits: [Sekunden je km], last, track (kodierte Strecke), alt: [Höhen], at (ISO-Zeit), plan: { name, km, done } oder null, gaps` |
+| `plan` | `key, goalKm, weeks, per, start (Montag), w: [[{ id, t: easy/long/qual/goal, km oder wo }]]` (eine Zeile). Läufe tragen dazu `ps` (Plan-Einheit), `wo` (Training), `vs` (Vergleich) |
 | `route` | `name, km, ascent, descent, profile, coords: [[lat,lng,höhe],...], start: { lat, lng }` |
 | `meal` | `date, name, kind, kcal, p` |
 | `goal` | `weeklyKm, dailyKcal` (eine Zeile) |

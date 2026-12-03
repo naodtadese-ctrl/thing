@@ -398,6 +398,9 @@ function viewJournal() {
     h("div", { class: "card item" },
       h("div", {}, h("div", { class: "t" }, "Lauf aufzeichnen"), h("div", { class: "m" }, "Mit GPS: Strecke, Zeit, Tempo und Höhenmeter landen von selbst hier.")),
       cta("Start", "play", () => trackOpen(null))),
+    h("div", { class: "card item" },
+      h("div", {}, h("div", { class: "t" }, "Intervalle und Tempolauf"), h("div", { class: "m" }, "Mit Ansage: Thing sagt, wann schnell und wann locker.")),
+      h("button", { class: "btn ghost sm", onclick: viewWorkouts }, "Auswählen")),
     h("div", { class: "card stat" }, stat(wkm, "km diese Woche", 1), stat(week.length, "Einheiten"), stat(all, "km gesamt", 1)),
     h("div", { class: "card" },
       h("div", { class: "row" }, lab("Datum", f.date), lab("Art", f.type)),
@@ -410,7 +413,7 @@ function viewJournal() {
     list.length ? h("div", { class: "card" },
       h("div", { class: "wkb" }, wks.map((w, i) => h("div", { class: i === 7 ? "now" : "" }, h("b", {}, w.km ? fmtN(w.km, w.km < 10 ? 1 : 0) : ""), h("i", {}, h("u", { style: "--p:" + (w.km / wmax).toFixed(3) })), h("span", {}, w.l)))),
       h("div", { class: "m", style: "margin-top:10px" }, "Kilometer pro Woche, die letzten acht Wochen. Die Zahl unten ist der Montag.")) : null,
-    list.length ? h("div", { class: "card stat rec" }, best(rec.longest ? fmtN(rec.longest, 2) : "-", "km längste Strecke"), best(rec.pace ? tpace(rec.pace) : "-", "bestes Tempo /km"), best(rec.km ? tpace(rec.km) : "-", "schnellster km"), best(rec.gain ? fmtP(rec.gain) : "-", "m meiste Höhe")) : null,
+    list.length ? h("div", { class: "card stat rec" }, best(rec.longest ? fmtN(rec.longest, 2) : "-", "km längste Strecke"), best(rec.pace ? tpace(rec.pace) : "-", "bestes Tempo /km"), best(rec.km ? tpace(rec.km) : "-", "schnellster km"), best(rec.gain ? fmtP(rec.gain) : "-", "m meiste Höhe"), best(rec.k5 ? tclock(rec.k5) : "-", "schnellste 5 km"), best(rec.k10 ? tclock(rec.k10) : "-", "schnellste 10 km")) : null,
     h("h2", {}, "Verlauf"),
     ...(list.length ? list.map(entry) : [h("div", { class: "empty reveal" }, "Noch keine Einträge.")])
   ].filter(Boolean));
@@ -467,6 +470,7 @@ function viewGoals() {
 
   mainEl.append(
     h("h1", {}, "Ziele"),
+    ...planCards(),
     h("div", { class: "card" },
       g.weeklyKm ? h("div", {}, h("div", { class: "stat" }, stat(done, "von " + km1(g.weeklyKm) + " km diese Woche", 1)), h("div", { class: "bar" }, h("i", { style: "--p:" + pct }))) : h("div", { class: "m" }, "Lege ein Wochenziel fest."),
       h("div", { class: "row", style: "margin-top:16px" }, h("div", { class: "f" }, h("label", {}, "Wochenziel (km)"), wk), h("div", { class: "f" }, h("label", {}, "Kalorien pro Tag"), dk)),
