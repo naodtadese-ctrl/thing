@@ -1,5 +1,7 @@
-const CACHE = "thing-v7";
-const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "growth.js", "progress.js", "track.js", "growth-poses.js", "growth-fig.js", "growth-data.js", "icon.svg"];
+const CACHE = "thing-v8";
+const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "growth.js", "progress.js", "track.js", "growth-poses.js", "growth-fig.js", "growth-data.js", "icon.svg", "manifest.webmanifest",
+  "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "vendor/phosphor/style.css", "vendor/phosphor/Phosphor-Light.woff2",
+  "vendor/fonts/plus-jakarta-sans-latin-wght-normal.woff2", "vendor/fonts/jetbrains-mono-latin-500-normal.woff2"];
 // Immer am HTTP-Cache vorbei beim Server nachfragen (kostet nur eine kurze Rueckfrage, wenn sich nichts geaendert hat).
 // GitHub Pages erlaubt dem Browser sonst, alte Dateien 10 Minuten zu behalten: Eine neue Version kaeme verspaetet oder gemischt an.
 const fresh = r => { try { return new Request(r, { cache: "no-cache" }); } catch (e) { return r; } };

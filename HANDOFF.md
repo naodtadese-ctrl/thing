@@ -66,6 +66,10 @@ Nicht vom Nutzer bestätigt: ob die letzte iPhone-Korrektur (Streifen unten, Dat
 - Beim Ansehen einer gespeicherten Route stand im Namensfeld ein erzeugter Name statt des gespeicherten.
 - Der GPS-Fehler-Callback konnte nach dem Schliessen auf `T === null` zugreifen.
 
+### Unabhängige Prüfung am 2. Dezember
+
+Zwei Blickwinkel (iOS-Laufzeit, Aufzeichnungslogik) sind durchgelaufen, ihre elf Funde sind behoben: Entsperren klickt nicht mehr durch, Ansage nach Wiederherstellen, nur ein Wake Lock, Doppeltipp auf Pause/Weiter/Beenden/Speichern, Tempo beim Wandern, Strecke bleibt über Pausen getrennt (`track` ist jetzt stückweise kodiert, Stücke durch Leerzeichen getrennt), gespeicherte Routen formtreu ausgedünnt, `vendor/` in `SHELL`. Zwei Blickwinkel sind wegen eines Nutzungslimits ausgefallen und **nicht geprüft**: Einbindung in den Rest der App (Supabase-Zweig, alte Einträge) sowie Layout und Texte auf schmalen iPhones.
+
 ### Noch offen, nur auf dem echten iPhone prüfbar
 
 - **Filter-Schwellen in `tfix`** sind Schätzwerte: Genauigkeit schlechter als 40 m wird verworfen, Mindestbewegung 4 bis 8 m, Sprünge über 11 m/s werden verworfen. Erst ein echter Lauf zeigt, ob das passt.
@@ -144,7 +148,8 @@ Zusätzlich in `localStorage`: `thing-rec` (laufende Aufnahme), `thing-voice` (A
 2. **Datumsfelder** brauchen `-webkit-appearance: none`, sonst ignoriert iOS die Breite und sie laufen aus der Karte.
 3. **Safe Areas** über die Variablen `--sat` und `--sab` (oben, unten), nicht direkt `env()`. So lassen sie sich im Test überschreiben.
 4. **Statusleisten-Stil** wird beim Hinzufügen zum Home-Bildschirm festgeschrieben. Wer das Meta-Tag ändert, muss die App vom Home-Bildschirm löschen und neu hinzufügen. Dabei gehen lokal gespeicherte Daten verloren.
-5. **Service Worker:** bei jeder Änderung an den Dateien `CACHE` in `sw.js` hochzählen und neue Dateien in `SHELL` eintragen.
+5. **Service Worker:** bei jeder Änderung an den Dateien `CACHE` in `sw.js` hochzählen und neue Dateien in `SHELL` eintragen (auch unter `vendor/`, sonst startet die App offline nicht). Der Service Worker fragt mit `cache: "no-cache"` am HTTP-Cache vorbei, weil GitHub Pages `max-age=600` sendet. Die App prüft beim Zurückholen auf eine neue Version und lädt einmal neu (Block "Aktualisierung" am Ende von `app.js`), aber nie während Aufnahme, Growth-Einheit oder angefangener Eingabe. Ohne hochgezähltes `CACHE` merkt das iPhone eine neue Version nicht von selbst.
+7. **Klick beim Loslassen:** iOS löst nach langem Halten beim Loslassen einen Klick an der Stelle aus. Eine Ebene deshalb nie während des Haltens entfernen (siehe `tlock`), und Knöpfe, die an derselben Stelle einen anderen ersetzen, kurz träge machen (`tlate`).
 6. **Ton** (`beep` in `growth.js`) und Sprache funktionieren erst nach einer Berührung des Nutzers.
 
 ## Vorgaben des Nutzers

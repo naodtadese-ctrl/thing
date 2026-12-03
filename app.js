@@ -132,7 +132,7 @@ function syncNav() {
   navEl.style.setProperty("--i", i);
   navEl.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
 }
-function go(id) { if (id === tab) return; tab = id; if (updApply()) return; syncNav(); show(true); }
+function go(id) { if (id === tab) return; tab = id; syncNav(); show(true); updApply(); }
 function show(anim) {
   if (anim) mainEl.scrollTop = 0;
   mainEl.dataset.anim = anim ? "1" : "0";
@@ -265,7 +265,7 @@ function viewRoutes() {
         h("button", { class: "btn ghost sm", onclick: () => gpx(current, name.value) }, icon("download-simple"), "  GPX")),
       h("div", { class: "row", style: "margin-top:12px" }, cta("Route starten", "play", () => trackOpen({ name: name.value, km: current.km, coords: current.coords, profile: current.profile }))),
       h("div", { class: "row", style: "margin-top:12px" }, h("div", { class: "f" }, name),
-        cta("Speichern", "floppy-disk", () => act(async () => { await store.add("route", { ...current, name: name.value, coords: simplify(current.coords) }); toast("Route gespeichert"); rerenderSaved(); }, msg)))
+        cta("Speichern", "floppy-disk", () => act(async () => { await store.add("route", { ...current, name: name.value, coords: tsimplify(current.coords, 6) }); toast("Route gespeichert"); rerenderSaved(); }, msg)))
     );
     out.classList.add("in-view");
     if (animate) { out.classList.remove("in-view"); requestAnimationFrame(() => requestAnimationFrame(() => { out.classList.add("in-view"); inner.querySelectorAll("[data-count]").forEach(countUp); })); }
@@ -533,7 +533,8 @@ async function boot() {
 // laedt die App einmal neu: sofort, wenn gerade nichts offen ist, sonst beim naechsten Tab-Wechsel. Nie waehrend einer Aufnahme,
 // einer Growth-Einheit oder einer Eingabe.
 let updWaiting = false;
-const updIdle = () => !(typeof TR !== "undefined" && TR) && !document.querySelector(".tk,.gp,.pcel") && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+const updIdle = () => navigator.onLine !== false && !(typeof TR !== "undefined" && TR) && !document.querySelector(".tk,.gp,.pcel,.btn.busy") && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")
+  && ![...document.querySelectorAll("main input:not([type=checkbox]), main textarea")].some(e => e.value !== e.defaultValue);   // angefangene Eingaben nicht wegwerfen
 function updApply() {
   if (!updWaiting || !updIdle()) return false;
   updWaiting = false;
@@ -542,8 +543,8 @@ function updApply() {
 }
 try { const t = sessionStorage.getItem("thing-tab"); sessionStorage.removeItem("thing-tab"); if (t && TABS.some(x => x[0] === t)) tab = t; } catch (e) { }
 if ("serviceWorker" in navigator) {
-  const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had) return; updWaiting = true; updApply(); });
+  let had = !!navigator.serviceWorker.controller;   // allererster Start: der erste Wechsel ist nur die Installation
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had) { had = true; return; } updWaiting = true; updApply(); });
   navigator.serviceWorker.register("sw.js").then(reg => {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !updApply()) reg.update().catch(() => { }); });
   }).catch(() => { });

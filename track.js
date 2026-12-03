@@ -76,7 +76,7 @@ function trackOpen(plan, restored) {
   E.gps = h("div", { class: "tk-gps" }, h("i"), h("span", {}, "Suche GPS"));
   E.rec = h("button", { class: "tk-ic", "aria-label": "Karte auf mich zentrieren", style: "visibility:hidden", onclick: () => { T.follow = true; E.rec.style.visibility = "hidden"; if (T.last) T.map.setView([T.last.lat, T.last.lng], Math.max(T.map.getZoom(), 16)); } }, icon("crosshair"));
   E.x = h("button", { class: "tk-ic", "aria-label": "Schliessen", onclick: tcancel }, icon("x"));
-  E.voice = h("button", { class: "tk-ic", "aria-label": "Ansagen ein oder aus", onclick: () => { const on = !tvoiceOn(); try { localStorage.setItem("thing-voice", on ? "1" : "0"); } catch (e) { } E.voice.firstChild.className = "ph-light ph-" + (on ? "speaker-high" : "speaker-slash"); toast(on ? "Ansage pro Kilometer ein" : "Ansagen aus"); } }, icon(tvoiceOn() ? "speaker-high" : "speaker-slash"));
+  E.voice = h("button", { class: "tk-ic", "aria-label": "Ansagen ein oder aus", onclick: () => { const on = !tvoiceOn(); try { localStorage.setItem("thing-voice", on ? "1" : "0"); } catch (e) { } E.voice.firstChild.className = "ph-light ph-" + (on ? "speaker-high" : "speaker-slash"); toast(on ? "Ansage pro Kilometer ein" : "Ansagen aus"); if (on) tsay("Ansagen ein."); else try { speechSynthesis.cancel(); } catch (e) { } } }, icon(tvoiceOn() ? "speaker-high" : "speaker-slash"));
   const big = (k, label) => h("div", {}, E[k] = h("b", {}, "0"), h("span", {}, label));
   E.planBox = TR.plan ? h("div", { class: "tk-plan" }, h("div", { class: "row", style: "justify-content:space-between;flex-wrap:nowrap;align-items:baseline" }, h("span", { class: "t" }, TR.plan.name), E.rest = h("span", { class: "m", style: "margin:0;white-space:nowrap" }, "")), h("div", { class: "bar" }, E.pbar = h("i", { style: "--p:0" }))) : null;
   E.hint = h("div", { class: "tk-hint" });
@@ -88,6 +88,7 @@ function trackOpen(plan, restored) {
       h("div", { class: "tk-sub" }, h("span", {}, "Schnitt ", E.avg = h("b", {}, "-")), h("span", {}, "Aufstieg ", E.gain = h("b", {}, "0 m"))),
       E.hint, E.btns));
   document.body.append(o);
+  o.addEventListener("click", twake);   // falls das Wachhalten abgelehnt wurde: bei der naechsten Beruehrung noch einmal
   requestAnimationFrame(() => o.classList.add("in"));
 
   // Karte
@@ -115,7 +116,12 @@ function twatch() {
     T.gpsErr = e && e.code === 1 ? "denied" : "weak"; tui();
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
-function twake() { try { if (navigator.wakeLock && TR && TR.status !== "ready") navigator.wakeLock.request("screen").then(l => { T.wl = l; }).catch(() => { }); } catch (e) { } }
+function twake() {
+  try {
+    if (!navigator.wakeLock || !T || !TR || TR.status === "ready" || (T.wl && !T.wl.released)) return;
+    navigator.wakeLock.request("screen").then(l => { if (T && !(T.wl && !T.wl.released)) T.wl = l; else l.release(); }).catch(() => { });
+  } catch (e) { }
+}
 
 // ---------- GPS-Punkt verarbeiten ----------
 function tfix(pos) {
@@ -172,9 +178,9 @@ function tme() {
 function tui() {
   if (!T || !TR) return; const E = T.els, s = tsecs(), f = T.last;
   E.dist.textContent = tkm(TR.dist); E.time.textContent = tclock(s);
-  // aktuelles Tempo aus den letzten rund 25 Sekunden
+  // aktuelles Tempo aus den letzten rund 40 Sekunden
   let cur = "-"; const n = TR.pts.length;
-  if (TR.status === "rec" && n > 1 && s - TR.pts[n - 1][2] < 8) { let i = n - 1; while (i > 0 && !TR.pts[i][3] && TR.pts[n - 1][2] - TR.pts[i][2] < 25) i--; const dd = TR.pts[n - 1][4] - TR.pts[i][4], dt = TR.pts[n - 1][2] - TR.pts[i][2]; if (dd > 20 && dt > 0) cur = tpace(dt / dd * 1000); }
+  if (TR.status === "rec" && n > 1 && s - TR.pts[n - 1][2] < 20) { let i = n - 1; while (i > 0 && !TR.pts[i][3] && TR.pts[n - 1][2] - TR.pts[i][2] < 40) i--; const dd = TR.pts[n - 1][4] - TR.pts[i][4], dt = TR.pts[n - 1][2] - TR.pts[i][2]; if (dd >= 8 && dt > 0) cur = tpace(dt / dd * 1000); }
   E.pace.textContent = cur;
   const av = TR.dist > 50 ? tpace(s / TR.dist * 1000) : "-"; E.avg.textContent = av === "-" ? av : av + " /km";
   E.gain.textContent = Math.round(TR.gain) + " m";
@@ -191,12 +197,13 @@ function tui() {
   E.hint.textContent = hint; E.hint.className = "tk-hint" + (TR.plan && T.offWarned && TR.status === "rec" ? " warn" : "");
   if (T.lockEl) { T.lockEl.querySelector(".lk-t").textContent = tclock(s); T.lockEl.querySelector(".lk-d").textContent = tkm(TR.dist) + " km"; }
 }
+const tlate = fn => { const t = Date.now(); return () => { if (Date.now() - t > 600) fn(); }; };
 function tbtns() {
   const b = T.els.btns; b.textContent = "";
   T.els.x.style.visibility = TR.status === "ready" ? "visible" : "hidden";
   if (TR.status === "ready") b.append(cta("Start", "play", tstart, "tk-go"));
-  else if (TR.status === "rec") b.append(h("button", { class: "btn ghost tk-go", onclick: tlock }, icon("lock-simple"), "  Sperren"), cta("Pause", "pause", tpause, "tk-go"));
-  else b.append(h("button", { class: "btn danger tk-go", onclick: tfinish }, icon("stop"), "  Beenden"), cta("Weiter", "play", tresume, "tk-go"));
+  else if (TR.status === "rec") b.append(h("button", { class: "btn ghost tk-go", onclick: tlock }, icon("lock-simple"), "  Sperren"), cta("Pause", "pause", tlate(tpause), "tk-go"));
+  else b.append(h("button", { class: "btn danger tk-go", onclick: tfinish }, icon("stop"), "  Beenden"), cta("Weiter", "play", tlate(tresume), "tk-go"));
 }
 function tstart() {
   TR.status = "rec"; TR.t0 = tnow(); TR.pausedMs = 0; TR.lastWall = TR.t0;
@@ -205,7 +212,7 @@ function tstart() {
   tpersist(true); tbtns(); tui();
 }
 function tpause() { TR.status = "paused"; TR.pauseAt = tnow(); try { beep(520, 90); } catch (e) { } tpersist(true); tbtns(); tui(); }
-function tresume() { TR.pausedMs += tnow() - TR.pauseAt; TR.status = "rec"; T.brk = true; TR.lastWall = tnow(); twake(); try { beep(660, 90); } catch (e) { } tpersist(true); tbtns(); tui(); }
+function tresume() { TR.pausedMs += tnow() - TR.pauseAt; TR.status = "rec"; T.brk = true; TR.lastWall = tnow(); twake(); tsay("Weiter.", 660); tpersist(true); tbtns(); tui(); }
 function tcancel() { tclose(); TR = null; tclear(); }
 function tclose() {
   if (!T) return;
@@ -219,9 +226,11 @@ function tclose() {
 // Sperre gegen versehentliche Beruehrungen (Hosentasche, Armband): dunkler Bildschirm, nur Halten entsperrt
 function tlock() {
   if (T.lockEl) return;
-  let tm = 0; const btn = h("button", { class: "lk-b" }, icon("lock-simple-open"), h("span", {}, "Zum Entsperren halten"));
-  const up = () => { clearTimeout(tm); btn.classList.remove("hold"); };
-  btn.addEventListener("pointerdown", () => { btn.classList.add("hold"); tm = setTimeout(() => { T.lockEl.remove(); T.lockEl = null; }, 900); });
+  let tm = 0, ok = false; const lab = h("span", {}, "Zum Entsperren halten"), btn = h("button", { class: "lk-b" }, icon("lock-simple-open"), lab);
+  // Die Sperre verschwindet erst kurz nach dem Loslassen: Auf dem iPhone trifft der Klick beim Loslassen sonst den Knopf darunter.
+  const open = () => { if (T && T.lockEl) { T.lockEl.remove(); T.lockEl = null; } };
+  const up = () => { clearTimeout(tm); btn.classList.remove("hold"); if (ok) { ok = false; setTimeout(open, 350); } };
+  btn.addEventListener("pointerdown", () => { ok = false; btn.classList.add("hold"); tm = setTimeout(() => { ok = true; lab.textContent = "Loslassen"; }, 900); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(e => btn.addEventListener(e, up));
   T.lockEl = h("div", { class: "tk-lock" }, h("div", { class: "lk-t" }, tclock(tsecs())), h("div", { class: "lk-d" }, tkm(TR.dist) + " km"), btn);
   T.o.append(T.lockEl);
@@ -233,10 +242,11 @@ function trackData() {
   const alts = pts.filter(p => p[5] != null), N = 60, alt = [];
   if (alts.length >= 10) for (let i = 0; i < N; i++) alt.push(alts[Math.round(i * (alts.length - 1) / (N - 1))][5]);
   return { date: ymd(new Date(TR.t0)), type: TR.type, km: +(TR.dist / 1000).toFixed(2), min: +(sec / 60).toFixed(1), feel: "4", note: "", gps: 1, sec: Math.round(sec), el: Math.round((end - TR.t0) / 1000),
-    gain: Math.round(TR.gain), loss: Math.round(TR.loss), splits: TR.splits.map(Math.round), last: +(sec - TR.splitStart).toFixed(0), track: tenc(tsimplify(pts, 3)), alt, at: new Date(TR.t0).toISOString(),
+    gain: Math.round(TR.gain), loss: Math.round(TR.loss), splits: TR.splits.map(Math.round), last: +(sec - TR.splitStart).toFixed(0), track: tsegs().map(s => tenc(tsimplify(s, 3))).join(" "), alt, at: new Date(TR.t0).toISOString(),
     plan: TR.plan ? { name: TR.plan.name, km: +TR.plan.km.toFixed(2), done: T && T.dense ? Math.round(T.seenN / T.dense.length * 100) : 0 } : null, gaps: TR.gaps };
 }
 function tfinish() {
+  if (!T || !TR) return;
   if (TR.status === "rec") tpause();
   const data = trackData(), plan = TR.plan ? TR.plan.coords : null;
   tpersist(true); tclose();
@@ -248,21 +258,23 @@ function runRecords(list) {
   list.forEach(x => { const d = x.data || x, k = num(d.km), m = num(d.min); r.longest = Math.max(r.longest, k); if (k >= 1 && m > 0) { const p = m * 60 / k; if (!r.pace || p < r.pace) r.pace = p; } (d.splits || []).forEach(s => { if (s > 0 && (!r.km || s < r.km)) r.km = s; }); r.gain = Math.max(r.gain, d.gain || 0); });
   return r;
 }
+// Gespeicherte Strecke: Stuecke durch Leerzeichen getrennt (alte Eintraege: ein Stueck)
+const tsegdec = track => track ? track.split(" ").filter(Boolean).map(tdec) : [];
 function runThumb(track, size) {
-  const pts = tdec(track), s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const segs = tsegdec(track), pts = segs.flat(), s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("class", "rth"); if (size) { s.style.width = size + "px"; s.style.height = size + "px"; }
   if (pts.length < 2) return s;
   const k = Math.cos(rad(pts[0][0])); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  const xy = pts.map(p => { const x = p[1] * k, y = -p[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); return [x, y]; });
+  const xys = segs.map(g => g.map(p => { const x = p[1] * k, y = -p[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); return [x, y]; }));
   const sc = 76 / Math.max(x1 - x0, y1 - y0, 1e-9), ox = (100 - (x1 - x0) * sc) / 2, oy = (100 - (y1 - y0) * sc) / 2;
-  const pl = document.createElementNS(s.namespaceURI, "polyline"); pl.setAttribute("points", xy.map(p => ((p[0] - x0) * sc + ox).toFixed(1) + "," + ((p[1] - y0) * sc + oy).toFixed(1)).join(" "));
-  s.append(pl); return s;
+  xys.forEach(xy => { const pl = document.createElementNS(s.namespaceURI, "polyline"); pl.setAttribute("points", xy.map(p => ((p[0] - x0) * sc + ox).toFixed(1) + "," + ((p[1] - y0) * sc + oy).toFixed(1)).join(" ")); s.append(pl); });
+  return s;
 }
 // Zusammenfassung: direkt nach der Aufnahme (fresh, mit Speichern) oder spaeter aus dem Journal (run = gespeicherter Eintrag)
 function runView(d, opt) {
   opt = opt || {};
   const o = growthOverlay(), body = h("div", { class: "gp-in" }); o.append(body);
-  const pts = d.track ? tdec(d.track) : [], secs = d.sec || Math.round(num(d.min) * 60), km = num(d.km);
+  const segs = tsegdec(d.track), pts = segs.flat(), secs = d.sec || Math.round(num(d.min) * 60), km = num(d.km);
   const others = store.of("run").filter(r => !opt.run || r.id !== opt.run.id), rec = runRecords(others), tags = [];
   if (others.length && km >= .5) {
     if (km > rec.longest) tags.push("Längste Strecke");
@@ -282,7 +294,8 @@ function runView(d, opt) {
   const when = d.at ? new Date(d.at).toLocaleString("de-CH", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : fmtDate(d.date);
   const back = () => { o.close(); setTimeout(() => { if (TR && !T) trackOpen(null, true); }, reduce ? 0 : 420); };
   const discard = () => { if (confirm("Aufnahme wirklich verwerfen? Sie wird nicht gespeichert.")) { tclear(); TR = null; o.close(); } };
-  const save = () => act(async () => { await store.add("run", { ...d, type: f.type.value, feel: f.feel.value, note: f.note.value.trim() }); tclear(); TR = null; o.close(); toast("Tour gespeichert"); tab = "journal"; syncNav(); show(true); });
+  let saving = false;
+  const save = () => { if (saving) return; saving = true; act(async () => { try { await store.add("run", { ...d, type: f.type.value, feel: f.feel.value, note: f.note.value.trim() }); } catch (e) { saving = false; throw e; } tclear(); TR = null; o.close(); toast("Tour gespeichert"); tab = "journal"; syncNav(); show(true); }); };
   body.append(...[
     opt.fresh ? null : h("button", { class: "btn ghost sm gp-x", onclick: () => o.close() }, icon("x"), "Schliessen"),
     h("div", { class: "plabel", style: "margin-top:" + (opt.fresh ? "8px" : "0") }, when),
@@ -310,7 +323,7 @@ function runView(d, opt) {
     const m = L.map(mapEl, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false });
     mapTiles(m, false);
     if (opt.plan) L.polyline(opt.plan, { color: "#7ea2ff", weight: 4, opacity: .4, dashArray: "2 8" }).addTo(m);
-    const line = L.polyline(pts, { color: "#3d73ff", weight: 5, lineCap: "round", lineJoin: "round" }).addTo(m);
+    const line = L.polyline(segs, { color: "#3d73ff", weight: 5, lineCap: "round", lineJoin: "round" }).addTo(m);
     m.fitBounds(line.getBounds(), { padding: [26, 26], animate: false });
     L.marker(pts[0], { icon: dot(), interactive: false }).addTo(m);
     L.marker(pts[pts.length - 1], { icon: L.divIcon({ className: "end-dot", html: "<span></span>", iconSize: [0, 0] }), interactive: false }).addTo(m);
