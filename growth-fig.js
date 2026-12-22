@@ -125,7 +125,7 @@
   function loop(t) {
     live.forEach(s => {
       if (!s.isConnected) { live.delete(s); return; }
-      const per = s._period || 3600; s._frame(((t - s._t0) % per) / per);
+      const per = s._period || 3600; s._frame((Math.max(0, t - s._t0) % per) / per);   // die Bildzeit kann knapp vor dem Start liegen
     });
     raf = live.size ? requestAnimationFrame(loop) : 0;
   }
