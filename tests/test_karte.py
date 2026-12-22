@@ -1,11 +1,11 @@
 # Karte: OpenFreeMap ueber MapLibre, Ersatzkarte bei Ausfall, Funkloch, verlorener Grafik-Kontext, viele Karten nacheinander, Doppelklick-Start.
 # Der Kartendienst ist nachgestellt (leere Kacheln), es braucht kein Netz. Start: python3 tests/test_karte.py
-# Die Teile laufen gleichzeitig (rund 30 Sekunden). Nur einen Teil: python3 tests/test_karte.py 1   (1 bis 4)
+# Die Teile laufen gleichzeitig (rund 30 Sekunden). Nur einen Teil: python3 tests/test_karte.py 1   (1 bis 5)
 import http.server, threading, functools, json, os, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if len(sys.argv)<2:
-    ps=[subprocess.Popen([sys.executable,os.path.abspath(__file__),str(i)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for i in (1,2,3,4)]
+    ps=[subprocess.Popen([sys.executable,os.path.abspath(__file__),str(i)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) for i in (1,2,3,4,5)]
     outs=[p.communicate()[0] for p in ps]; print("".join(outs)); bad=any(p.returncode for p in ps)
     print("GESAMT:","es gibt Fehler" if bad else "alles in Ordnung"); sys.exit(1 if bad else 0)
 PART=int(sys.argv[1]); PORT=8773+PART
@@ -34,7 +34,7 @@ with sync_playwright() as p:
             if "/styles/" in u: return r.fulfill(status=200,headers=H,content_type="application/json",body=json.dumps({"version":8,"sources":{"openmaptiles":{"type":"vector","url":"https://tiles.openfreemap.org/planet"}},"layers":[{"id":"background","type":"background","paint":{"background-color":"#eeeeee"}},{"id":"x","type":"line","source":"openmaptiles","source-layer":"y"}]}))
             return r.fulfill(status=200,headers=H,content_type="application/x-protobuf",body=b"")
         pg.route("**/tiles.openfreemap.org/**",ofm)
-        def topo(r): hits.append(r.request.url); r.abort() if state.get("topo_down") else r.fulfill(status=200,headers=H,content_type="image/png",body=PNG)
+        def topo(r): hits.append(r.request.url); first=state.pop("topo_eine_kaputt",False); r.abort() if state.get("topo_down") or first else r.fulfill(status=200,headers=H,content_type="image/png",body=PNG)
         pg.route("**/*.tile.opentopomap.org/**",topo)
         pg.route(re.compile(r"arcgisonline|cartocdn"),lambda r:(hits.append("ALT "+r.request.url),r.abort()))
         pg.add_init_script(INIT); pg.goto(url); pg.hits=hits; pg.ctx=c; return pg
@@ -111,5 +111,17 @@ with sync_playwright() as p:
         old=INIT; INIT=old+"HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:gc.call(this,t,...a)};"
         pg=page({},tag="F"); check("ohne WebGL: OpenTopoMap",until(pg,"document.querySelectorAll('#map .leaflet-tile-loaded').length>0") and "OpenTopoMap" in attr(pg)); pg.ctx.close(); INIT=old
         pg=page({},url="file://"+os.path.join(root,"index.html"),tag="file"); check("Start per Doppelklick: neue Karte da",until(pg,GL+"?.loaded()") and "OpenFreeMap" in attr(pg)); pg.ctx.close()
+    if PART==5:
+        print("H) halber Ausfall und geplante Route")
+        # Die 15 Sekunden bis zur Nachfrage sind hier auf 2 verkuerzt
+        old=INIT; INIT=old+"const si=window.setInterval;window.setInterval=(f,ms,...a)=>si(f,ms===15000?2000:ms,...a);"
+        st={"tiles_down":True,"topo_eine_kaputt":True}; pg=page(st,tag="H"); INIT=old
+        pg.evaluate("window.__w=[];map.on('layeradd',e=>{if(e.layer.getMaplibreMap)window.__w.push(Date.now())})")
+        for k in range(30): pg.wait_for_timeout(500); st["topo_eine_kaputt"]=True                 # jede Runde scheitert genau eine Ersatzkachel
+        n=pg.evaluate("window.__w.length"); pg.wait_for_timeout(6000)
+        check("wechselt hoechstens zweimal, dann bleibt die Ersatzkarte",pg.evaluate("window.__w.length")==n and n<=3 and "OpenTopoMap" in attr(pg),n); pg.ctx.close()
+        plan="trackOpen({name:'Runde',km:3,coords:[[47.4245,9.3767,600],[47.4275,9.3790,600],[47.4270,9.3850,600]]})"; col="getComputedStyle(document.querySelector('.tk-map .plan-line')).stroke"
+        pg=page({"down":True,"topo_down":True},tag="H2"); pg.evaluate(plan); pg.wait_for_timeout(1500); check("ohne Netz: geplante Route hell auf leerer dunkler Karte",pg.evaluate(col)=="rgb(207, 224, 255)",pg.evaluate(col)); pg.ctx.close()
+        pg=page({"down":True},tag="H3"); pg.evaluate(plan); check("auf heller Ersatzkarte: geplante Route dunkel",until(pg,col+"==='rgb(29, 47, 102)'")); pg.ctx.close()
     print("errors:",errs); check("keine Skriptfehler",not errs)
 print("ERGEBNIS:","alles in Ordnung" if ok else "es gibt Fehler"); sys.exit(0 if ok else 1)

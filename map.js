@@ -98,12 +98,12 @@ function mapTiles(m, withSwitch) {
   const clear = () => { clearInterval(timer); timer = 0; if (layer) { const l = layer; layer = null; try { m.removeLayer(l); } catch (e) { } } };
   const light = on => m.getContainer().classList.toggle("map-light", on);                          // helle Karte: geplante Route dunkel zeichnen (style.css)
   const topo = (fallback) => {
-    let bad = 0, ask = false; const my = run; light(true);
+    let good = 0, bad = 0, ask = false; const my = run; light(false);
     layer = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxNativeZoom: 17, maxZoom: 19, attribution: 'Kartendaten &copy; OpenStreetMap-Mitwirkende, SRTM | Darstellung &copy; <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' });
-    layer.on("tileerror", () => bad++); layer.addTo(m);
-    // Als Ersatz: zurueck zur gewaehlten Karte, sobald OpenFreeMap antwortet. Laeuft die Ersatzkarte ohne Fehler, hoechstens zweimal, sonst wechselt es bei halbem Ausfall hin und her.
+    layer.on("tileerror", () => bad++); layer.on("tileload", () => { good++; if (my === run) light(true); }); layer.addTo(m);   // hell erst, wenn wirklich etwas da ist
+    // Als Ersatz: zurueck zur gewaehlten Karte, sobald OpenFreeMap antwortet. Laeuft die Ersatzkarte im Grossen und Ganzen, hoechstens zweimal, sonst wechselt es bei halbem Ausfall hin und her.
     if (fallback !== undefined) timer = setInterval(async () => {
-      if (my !== run || ask || document.hidden || (!bad && back >= 2)) return;
+      if (my !== run || ask || document.hidden || (good > bad && back >= 2)) return;
       ask = true;
       try { const r = await within(fetch(OFM + "/planet", { cache: "no-store" }), 10000); if (r.ok && my === run && !dead) { back++; use(fallback); } } catch (e) { }
       ask = false;
