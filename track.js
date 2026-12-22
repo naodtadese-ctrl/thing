@@ -70,7 +70,7 @@ function trackOpen(plan, restored, wo) {
   if (!restored) TR = { v: 1, status: "ready", type: plan && plan.profile === "wandern" ? "Wandern" : "Joggen", plan: plan ? { name: plan.name || "Route", km: plan.km, coords: plan.coords.map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]) } : null,
     t0: 0, pausedMs: 0, pauseAt: 0, pts: [], dist: 0, gain: 0, loss: 0, splits: [], splitStart: 0, gaps: 0, lastWall: 0, savedAt: 0,
     wo: wo ? { key: wo.key, name: wo.name, steps: wo.steps, ps: wo.ps || null, i: 0, s0: 0, d0: 0, pre: false, res: [] } : null, ghost: plan ? tghost(plan) : null };
-  T = { follow: true, brk: !!restored, altS: null, altRef: null, offN: 0, offWarned: false, doneSaid: false, last: null, els: {}, seenN: 0 };
+  T = { follow: true, brk: !!restored && TR.status !== "rec", altS: null, altRef: null, offN: 0, offWarned: false, doneSaid: false, last: null, els: {}, seenN: 0 };
   if (TR.plan) { T.dense = tdense(TR.plan.coords, 20); T.seen = new Uint8Array(T.dense.length); TR.pts.forEach(p => tplan(p, true)); }
 
   const E = T.els, o = h("div", { class: "tk" }); T.o = o;
@@ -139,7 +139,7 @@ function tfix(pos) {
   if (f.spd != null && f.spd >= 0 && f.spd < .3 && d < 12) { tui(); return; }          // steht still
   if (d < Math.max(4, Math.min(f.acc, 16) * .5)) { tui(); return; }                     // Zittern des Signals
   if (d / dt > 11 && dt < 20) { tui(); return; }                                         // unmoeglicher Sprung
-  if (dt > 25 && d > 60) TR.gaps++;                                                       // Luecke (App war im Hintergrund)
+  const gap = dt > 25 && d > 60; if (gap) TR.gaps++;                                      // Luecke (App war im Hintergrund)
   const before = TR.dist; TR.dist += d;
   if (alt != null) {
     T.altS = T.altS == null ? alt : T.altS + .3 * (alt - T.altS);
@@ -154,6 +154,36 @@ function tfix(pos) {
     tsay("Kilometer " + k + ". Zeit " + tspoken(tc) + ". Letzter Kilometer " + tspoken(sp) + "." + vs, 988);
   }
   add(false); tplan(p); two(); tui();
+  if (gap) tfill(prev, TR.pts[TR.pts.length - 1], d, dt);
+}
+// ---------- Luecke fuellen: statt des geraden Strichs dem Weg folgen ----------
+// Mit geplanter Route deren Abschnitt (geht ohne Netz), sonst der Weg, den der Routing-Dienst zwischen den zwei Punkten findet.
+// Das ist eine Schaetzung: gemessen wurde in der Luecke nichts. Unglaubwuerdige Umwege werden verworfen, dann bleibt der gerade Strich.
+function tfillPlan(a, b) {
+  if (!T.dense) return null;
+  const near = q => { let bi = -1, bd = 40; T.dense.forEach((c, i) => { const d = tdist(c, q); if (d < bd) { bd = d; bi = i; } }); return bi; };
+  const i = near(a), j = near(b); return i >= 0 && j > i ? T.dense.slice(i + 1, j) : null;
+}
+async function tfill(a, b, d, dt) {
+  const rec = TR; let path = tfillPlan(a, b);
+  if (!path) { try { path = (await fetchRoute([[a[0], a[1]], [b[0], b[1]]], "joggen")).slice(1, -1); } catch (e) { return; } }
+  if (!TR || TR !== rec || !T) return;
+  const i = TR.pts.indexOf(b); if (i < 1 || TR.pts[i - 1] !== a) return;
+  const mid = tsimplify(path.map(c => [c[0], c[1]]), 3).filter(c => tdist(c, a) > 3 && tdist(c, b) > 3); if (!mid.length) return;
+  const all = [a, ...mid, b], cum = [0]; for (let k = 1; k < all.length; k++) cum.push(cum[k - 1] + tdist(all[k - 1], all[k]));
+  const R = cum[cum.length - 1]; if (R > d * 3 + 200 || R / dt > 8) return;                // Umweg, den man in der Zeit nicht geschafft haette
+  TR.pts.splice(i, 0, ...mid.map((c, k) => [+c[0].toFixed(6), +c[1].toFixed(6), +(a[2] + (b[2] - a[2]) * cum[k + 1] / R).toFixed(1), 0, 0, null]));
+  TR.fill = (TR.fill || 0) + R; trecalc(); mid.forEach(c => tplan(c, true));
+  T.line.setLatLngs(tsegs()); tpersist(true); tui();
+}
+// Strecke und Kilometerzeiten aus den Punkten neu rechnen (nach dem Einfuegen)
+function trecalc() {
+  let dist = 0, k = 1, start = 0; const sp = [];
+  TR.pts.forEach((p, i) => {
+    if (i && !p[3]) { const q = TR.pts[i - 1], d = tdist(q, p), before = dist; dist += d; while (d > 0 && dist >= k * 1000) { const tc = q[2] + (k * 1000 - before) / d * (p[2] - q[2]); sp.push(+(tc - start).toFixed(1)); start = tc; k++; } }
+    p[4] = +dist.toFixed(1);
+  });
+  TR.dist = dist; TR.splits = sp; TR.splitStart = start;
 }
 // Abgleich mit der geplanten Route: besuchte Abschnitte merken, Abstand zur Route pruefen
 function tplan(p, quiet) {
@@ -293,7 +323,7 @@ function trackData() {
   if (alts.length >= 10) for (let i = 0; i < N; i++) alt.push(alts[Math.round(i * (alts.length - 1) / (N - 1))][5]);
   return { date: ymd(new Date(TR.t0)), type: TR.type, km: +(TR.dist / 1000).toFixed(2), min: +(sec / 60).toFixed(1), feel: "4", note: "", gps: 1, sec: Math.round(sec), el: Math.round((end - TR.t0) / 1000),
     gain: Math.round(TR.gain), loss: Math.round(TR.loss), splits: TR.splits.map(Math.round), last: +(sec - TR.splitStart).toFixed(0), track: tsegs().map(s => tenc(tsimplify(s, 3))).join(" "), alt, at: new Date(TR.t0).toISOString(),
-    plan: TR.plan ? { name: TR.plan.name, km: +TR.plan.km.toFixed(2), done: T && T.dense ? Math.round(T.seenN / T.dense.length * 100) : 0 } : null, gaps: TR.gaps,
+    fill: Math.round(TR.fill || 0), plan: TR.plan ? { name: TR.plan.name, km: +TR.plan.km.toFixed(2), done: T && T.dense ? Math.round(T.seenN / T.dense.length * 100) : 0 } : null, gaps: TR.gaps,
     wo: TR.wo ? { key: TR.wo.key, name: TR.wo.name, n: TR.wo.steps.length, done: TR.wo.i, res: TR.wo.res.filter(r => r.k === "fast").slice(0, 40) } : null, ps: TR.wo && TR.wo.ps || null, vs: tvs(sec) };
 }
 function tfinish() {
@@ -374,7 +404,7 @@ function runView(d, opt) {
     rows.length ? h("h2", {}, "Kilometer") : null,
     rows.length ? h("div", { class: "card" }, h("div", { class: "spl" }, ...rows.map(r => h("div", { class: r.p === fast && rows.length > 1 ? "best" : "" }, h("span", {}, r.l), h("i", {}, h("u", { style: "width:" + Math.max(12, Math.round(fast / r.p * 100)) + "%" })), h("b", {}, tpace(r.p))))), h("div", { class: "m", style: "margin-top:10px" }, "Zeit pro Kilometer. Je länger der Balken, desto schneller.")) : null,
     elev ? h("div", { class: "card" }, elev) : null,
-    d.gaps ? h("div", { class: "m", style: "margin:14px 2px 0" }, "Hinweis: " + d.gaps + (d.gaps === 1 ? " Lücke" : " Lücken") + " im GPS. Die App war zwischendurch im Hintergrund oder der Bildschirm aus, dort ist die Strecke gerade verbunden.") : null,
+    d.gaps ? h("div", { class: "m", style: "margin:14px 2px 0" }, "Hinweis: " + d.gaps + (d.gaps === 1 ? " Lücke" : " Lücken") + " im GPS. Die App war zwischendurch im Hintergrund oder der Bildschirm aus, " + (d.fill ? "dort hat Thing " + fmtN(d.fill / 1000, 1) + " km entlang der Wege ergänzt. Das ist geschätzt, nicht gemessen." : "dort ist die Strecke gerade verbunden.")) : null,
     opt.fresh ? h("h2", {}, "Eintrag") : null,
     opt.fresh ? h("div", { class: "card" }, h("div", { class: "row" }, lab("Art", f.type), lab("Gefühl", f.feel)), h("div", { style: "margin-top:12px" }, f.note),
       h("div", { class: "row", style: "margin-top:16px;justify-content:space-between" }, cta("Speichern", "check", save), h("button", { class: "btn danger sm", onclick: discard }, icon("trash"), "  Verwerfen")),

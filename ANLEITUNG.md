@@ -69,3 +69,6 @@ Startest du eine gespeicherte Route, die du schon einmal aufgezeichnet hast, zei
 
 **Rekorde**
 Thing sucht in jedem aufgezeichneten Lauf die schnellsten 5 und 10 km am Stück. Die Bestzeiten stehen im Journal unter "Entwicklung". Neue Abzeichen: Flotte Fünf (5 km unter 30 Minuten), Flotte Zehn (10 km unter 60 Minuten), Planmässig, Am Ziel.
+
+**Lücken im GPS**
+Ist das iPhone gesperrt oder Thing im Hintergrund, bekommt die App keinen Standort. Beim Zurückkommen ergänzt Thing das fehlende Stück entlang der Wege (mit geplanter Route entlang dieser Route) statt mit einem geraden Strich. Das ist geschätzt, die Zusammenfassung sagt, wie viel ergänzt wurde. Am genauesten bleibt die Aufnahme, wenn der Bildschirm an ist und du die Sperre in der App benutzt.

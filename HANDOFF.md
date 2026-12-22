@@ -84,6 +84,7 @@ Eine Web-App bekommt auf dem iPhone nur GPS, solange sie im Vordergrund offen is
 - Der Sperrmodus (`tlock`) verhindert versehentliche Berührungen.
 - Die Aufnahme wird alle 8 Sekunden gesichert und nach einem Absturz oder Schliessen wiederhergestellt.
 - Lücken werden gezählt und in der Zusammenfassung erwähnt.
+- Seit 22. Dezember (`thing-v11`) füllt `tfill()` in `track.js` eine Lücke statt mit einem geraden Strich: mit geplanter Route über deren Abschnitt (`tfillPlan`, geht ohne Netz), sonst über `fetchRoute` zwischen den zwei Punkten. Umwege, die in der Zeit nicht möglich wären, werden verworfen. `trecalc()` rechnet danach Strecke und Kilometerzeiten neu. Das ist geschätzt, nicht gemessen; `data.fill` hält die ergänzten Meter.
 
 Wenn dem Nutzer das nicht reicht, ist der ehrliche Weg eine echte iOS-App (zum Beispiel die Web-App in Capacitor verpackt, mit Hintergrund-Ortung). Das braucht einen Mac mit Xcode und ein Apple-Entwicklerkonto.
 

@@ -224,6 +224,41 @@ with sync_playwright() as p:
     pg.goto("file://"+os.path.join(root,"index.html")); pg.wait_for_timeout(1500)
     check("file://: App startet, Journal zeigt Aufzeichnen",pg.locator("nav button").count()==5 and (pg.locator("nav button").nth(1).click() or True) and pg.get_by_text("Lauf aufzeichnen").count()==1)
 
+    # ---------- F) Luecke wird entlang des Wegs gefuellt ----------
+    print("F) Luecke fuellen")
+    pg=page([seed_route()],tag="F")
+    pg.get_by_role("button",name="Route starten").first.click(); pg.wait_for_timeout(1000)
+    J(pg,"__feed(47.4245,9.3767,2,670,5)"); pg.wait_for_timeout(300); pg.get_by_role("button",name="Start").last.click(); pg.wait_for_timeout(200)
+    J(pg,"__walk(0,150,3,670,670)"); n0=J(pg,"TR.pts.length"); d0=J(pg,"TR.dist")
+    # Handy 3 Minuten gesperrt: naechster Punkt liegt nach der ersten Ecke (150 m hoch, 300 m rueber), Luftlinie rund 335 m, Weg 450 m
+    J(pg,"(()=>{const la=47.4245+300/111195,lg=9.3767+300/(111195*Math.cos(47.4245*Math.PI/180)); __feed(la,lg,180,670,5);})()"); pg.wait_for_timeout(600)
+    r=J(pg,"({n:TR.pts.length,dist:TR.dist,fill:TR.fill,gaps:TR.gaps,segs:tsegs().length,mono:TR.pts.every((p,i)=>!i||(p[2]>=TR.pts[i-1][2]&&p[4]>=TR.pts[i-1][4])),corner:Math.min(...TR.pts.map(p=>tdist(p,[47.4245+300/111195,9.3767])))})")
+    check("mit Route: Luecke folgt der geplanten Strecke",r["gaps"]==1 and r["n"]>n0+2 and abs(r["dist"]-(d0+450))<25 and abs(r["fill"]-450)<25 and r["corner"]<15 and r["segs"]==1 and r["mono"],r)
+    pg.screenshot(path=os.path.join(OUT,"t17_luecke_route.png"))
+    J(pg,"__walk(90,3,3,670,670)"); pg.get_by_role("button",name="Pause").click(); pg.wait_for_timeout(200); pg.locator(".tk").get_by_role("button",name="Beenden").click(); pg.wait_for_timeout(1300)
+    check("Hinweis nennt die ergaenzte Strecke","entlang der Wege ergänzt" in pg.locator(".gp").inner_text() and "geschätzt" in pg.locator(".gp").inner_text())
+    # ohne Route: der Routing-Dienst liefert den Weg (hier nachgestellt: ein Knick 200 m nach Osten)
+    pg=page([],tag="F2")
+    def brouter(route):
+        q=route.request.url.split("lonlats=")[1].split("&")[0].split("|"); a=[float(x) for x in q[0].split(",")]; z=[float(x) for x in q[1].split(",")]
+        mid=[[a[0]+200/(111195*math.cos(math.radians(a[1]))),a[1]+k*(z[1]-a[1])/4,0] for k in range(5)]
+        route.fulfill(status=200,content_type="application/json",headers={"Access-Control-Allow-Origin":"*"},body=json.dumps({"features":[{"geometry":{"coordinates":[a+[0]]+mid+[z+[0]]}}]}))
+    pg.route("**/brouter.de/**",brouter)
+    pg.locator("nav button").nth(1).click(); pg.wait_for_timeout(900); pg.get_by_role("button",name="Start").last.click(); pg.wait_for_timeout(700)
+    J(pg,"__feed(47.4245,9.3767,2,null,5)"); pg.wait_for_timeout(300); pg.get_by_role("button",name="Start").last.click(); pg.wait_for_timeout(200)
+    J(pg,"__walk(0,900,3)"); d0=J(pg,"TR.dist"); s0=J(pg,"TR.splits.length")
+    J(pg,"(()=>{const p=__pos; __feed(p[0]+400/111195,p[1],200,null,5);})()"); pg.wait_for_timeout(900)
+    r=J(pg,"({dist:TR.dist,fill:TR.fill,splits:TR.splits,east:Math.max(...TR.pts.map(p=>p[1]))-9.3767,last:TR.pts[TR.pts.length-1][4]})")
+    check("ohne Route: Luecke folgt dem gefundenen Weg (400 m Luftlinie, 800 m Weg)",abs(r["dist"]-(d0+800))<25 and abs(r["fill"]-800)<25 and r["east"]>0.002 and abs(r["last"]-r["dist"])<1 and len(r["splits"])==1,r)
+    check("Kilometerzeit neu gerechnet: Kilometer 1 endet in der Luecke",300<r["splits"][0]<330,r["splits"])
+    pg.screenshot(path=os.path.join(OUT,"t18_luecke_weg.png"))
+    J(pg,"__walk(0,300,3)"); pg.wait_for_timeout(300)
+    check("danach laeuft die Aufnahme normal weiter",abs(J(pg,"TR.dist")-(d0+1100))<30)
+    # unglaubwuerdiger Umweg wird verworfen: 100 m Luftlinie in 30 s, Dienst meldet 500 m
+    J(pg,"(()=>{const p=__pos; __feed(p[0]+100/111195,p[1],30,null,5);})()"); pg.wait_for_timeout(900); d1=J(pg,"TR.dist")
+    check("Umweg, der in der Zeit nicht geht, bleibt gerade",abs(d1-(d0+1200))<30,round(d1-d0))
+    pg.get_by_role("button",name="Schliessen").count()
+
     print("errors:",errs)
     check("keine Skriptfehler",not errs)
 print("ERGEBNIS:","alles in Ordnung" if ok else "es gibt Fehler")
