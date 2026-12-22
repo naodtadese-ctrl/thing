@@ -3,6 +3,8 @@
 ## 1. Routen
 Kein Schluessel noetig. Die App nutzt den freien Open-Source-Router BRouter (brouter.de), ersatzweise OSRM.
 
+Die Karte kommt von OpenFreeMap (Daten von OpenStreetMap), ebenfalls kostenlos und ohne Schluessel. Oben rechts auf der Karte wechselst du zwischen "Dunkel" (Wege und Pfade hell gestrichelt), "Gelände" (Hoehenlinien) und "Strassen" (helle Karte). Faellt der Dienst aus, springt die App von selbst auf "Gelände".
+
 ## 2. Sync (optional) Handy/PC (Supabase)
 1. Konto und neues Projekt auf https://supabase.com anlegen.
 2. SQL Editor > New query > Inhalt von `schema.sql` einfuegen > Run.

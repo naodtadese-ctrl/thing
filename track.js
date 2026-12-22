@@ -98,7 +98,7 @@ function trackOpen(plan, restored, wo) {
   const c0 = TR.pts.length ? TR.pts[TR.pts.length - 1] : TR.plan ? TR.plan.coords[0] : (start ? [start.lat, start.lng] : [47.4245, 9.3767]);
   const m = T.map = L.map(mapEl, { zoomControl: false, attributionControl: true }).setView([c0[0], c0[1]], 16);
   mapTiles(m, false);
-  if (TR.plan) { T.planLine = L.polyline(TR.plan.coords, { color: "#7ea2ff", weight: 5, opacity: .45, dashArray: "2 9", lineCap: "round" }).addTo(m); if (!TR.pts.length) m.fitBounds(T.planLine.getBounds(), { padding: [40, 40], animate: false }); }
+  if (TR.plan) { T.planLine = L.polyline(TR.plan.coords, { color: "#cfe0ff", weight: 6, opacity: .5, lineCap: "round", className: "plan-line" }).addTo(m); if (!TR.pts.length) m.fitBounds(T.planLine.getBounds(), { padding: [40, 40], animate: false }); }
   T.line = L.polyline([], { color: "#3d73ff", weight: 6, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(m);
   T.line.setLatLngs(tsegs());
   m.on("dragstart", () => { T.follow = false; E.rec.style.visibility = "visible"; });
@@ -201,11 +201,14 @@ function tplan(p, quiet) {
   const end = T.dense[T.dense.length - 1];
   if (!T.doneSaid && T.seenN / T.dense.length > .9 && TR.dist > TR.plan.km * 900 && tdist(p, end) < 40) { T.doneSaid = true; tsay("Route geschafft. Stark.", 1175); }
 }
+// Ein Fehler der Karte darf die Aufzeichnung nie stoppen, darum try
 function tme() {
+  try {
   const f = T.last, ll = [f.lat, f.lng];
   if (!T.me) { T.acc = L.circle(ll, { radius: f.acc, color: "#3d73ff", weight: 1, opacity: .5, fillColor: "#3d73ff", fillOpacity: .12, interactive: false }).addTo(T.map); T.me = L.marker(ll, { icon: L.divIcon({ className: "me-dot", html: "<span></span>", iconSize: [0, 0] }), interactive: false }).addTo(T.map); T.map.setView(ll, 16, { animate: false }); }
   else { T.me.setLatLng(ll); T.acc.setLatLng(ll); T.acc.setRadius(Math.min(f.acc, 200)); }
-  if (T.follow) T.map.panTo(ll, { animate: !reduce, duration: .6 });
+  if (T.follow && !T.lockEl) T.map.panTo(ll, { animate: !reduce, duration: .6 });
+  } catch (e) { console.warn("Karte", e); }
 }
 
 // ---------- Anzeige ----------
@@ -274,7 +277,7 @@ function tlock() {
   if (T.lockEl) return;
   let tm = 0, ok = false; const lab = h("span", {}, "Zum Entsperren halten"), btn = h("button", { class: "lk-b" }, icon("lock-simple-open"), lab);
   // Die Sperre verschwindet erst kurz nach dem Loslassen: Auf dem iPhone trifft der Klick beim Loslassen sonst den Knopf darunter.
-  const open = () => { if (T && T.lockEl) { T.lockEl.remove(); T.lockEl = null; } };
+  const open = () => { if (T && T.lockEl) { T.lockEl.remove(); T.lockEl = null; if (T.follow && T.last) T.map.setView([T.last.lat, T.last.lng], T.map.getZoom(), { animate: false }); } };   // gesperrt steht die Karte still, das spart Akku
   const up = () => { clearTimeout(tm); btn.classList.remove("hold"); if (ok) { ok = false; setTimeout(open, 350); } };
   btn.addEventListener("pointerdown", () => { ok = false; btn.classList.add("hold"); tm = setTimeout(() => { ok = true; lab.textContent = "Loslassen"; }, 900); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(e => btn.addEventListener(e, up));
@@ -417,7 +420,7 @@ function runView(d, opt) {
     if (!mapEl.isConnected) return;
     const m = L.map(mapEl, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false });
     mapTiles(m, false);
-    if (opt.plan) L.polyline(opt.plan, { color: "#7ea2ff", weight: 4, opacity: .4, dashArray: "2 8" }).addTo(m);
+    if (opt.plan) L.polyline(opt.plan, { color: "#cfe0ff", weight: 5, opacity: .4, className: "plan-line" }).addTo(m);
     const line = L.polyline(segs, { color: "#3d73ff", weight: 5, lineCap: "round", lineJoin: "round" }).addTo(m);
     m.fitBounds(line.getBounds(), { padding: [26, 26], animate: false });
     L.marker(pts[0], { icon: dot(), interactive: false }).addTo(m);

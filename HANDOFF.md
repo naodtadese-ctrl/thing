@@ -22,7 +22,7 @@ Alle vier Punkte sind gebaut:
 
 ## Schon länger live (seit Commit 1a70e49)
 
-- **Routen:** Rundkurs nach eingegebenen Kilometern (Joggen oder Wandern), ohne API-Schlüssel. Routing über BRouter, Ersatz OSRM. Karte mit Leaflet, Kacheln von Esri mit automatischem Wechsel auf andere Anbieter. Routen speichern, GPX-Export.
+- **Routen:** Rundkurs nach eingegebenen Kilometern (Joggen oder Wandern), ohne API-Schlüssel. Routing über BRouter, Ersatz OSRM. Karte mit Leaflet, seit `thing-v12` von OpenFreeMap (siehe "Karten"). Routen speichern, GPX-Export.
 - **Journal:** Läufe von Hand eintragen (Datum, Art, km, Minuten, Gefühl, Notiz), Verlauf, Wochenzahlen.
 - **Essen:** Mahlzeiten pro Tag mit kcal und Eiweiss.
 - **Ziele:** Wochenziel km, Kalorienziel, Gewohnheiten zum Abhaken mit Serie.
@@ -36,7 +36,7 @@ Nicht vom Nutzer bestätigt: ob die letzte iPhone-Korrektur (Streifen unten, Dat
 
 ### Was eingebaut ist
 
-- `track.js` ist in `index.html` und `sw.js` (`thing-v6`) eingebunden. `mapTiles(m, withSwitch)` in `app.js` liefert die Kacheln für alle drei Karten.
+- `track.js` ist in `index.html` und `sw.js` (`thing-v6`) eingebunden. `mapTiles(m, withSwitch)` (heute in `map.js`) liefert die Kacheln für alle drei Karten.
 - `app.js`: "Frei loslaufen" und "Route starten" in der Ansicht Routen, Start-Symbol bei gespeicherten Routen, im Journal "Lauf aufzeichnen", Einträge mit Strecke (`runThumb`, Tipp öffnet `runView`), Block "Entwicklung". `boot()` ruft `trackRestore()`.
 - `progress.js`: `pcalc()` nutzt `runPoints()`, liefert `gpsN`, `planOk`, `gainBest`. 21 Abzeichen.
 - `style.css`: alle Klassen `.tk*`, `.lk-*`, `.me-dot`, `.end-dot`, `.sum-map`, `.spl`, `.elev`, `.rth`, `.wkb`, `.icb`. Nichts ist `position: fixed`. Die Toast-Meldung liegt jetzt über allen Ebenen (`z-index: 70`).
@@ -75,7 +75,7 @@ Zwei Blickwinkel (iOS-Laufzeit, Aufzeichnungslogik) sind durchgelaufen, ihre elf
 - **Filter-Schwellen in `tfix`** sind Schätzwerte: Genauigkeit schlechter als 40 m wird verworfen, Mindestbewegung 4 bis 8 m, Sprünge über 11 m/s werden verworfen. Erst ein echter Lauf zeigt, ob das passt.
 - **Wake Lock** in der Home-Bildschirm-App (laut WebKit-Fehlerbericht 254545 erst seit iOS 18.4) und **Sprachansage** über `speechSynthesis`. Der Piepton kommt in jedem Fall.
 - **Restdistanz bei geplanter Route** ist bewusst einfach: geplante Länge minus gelaufene Distanz. Bei Routen mit Hin- und Rückweg auf demselben Stück zählt die Prozentzahl zu grosszügig.
-- Die dunklen Esri-Kacheln zeigen wenig Wege. Falls der Nutzer unterwegs mehr Karte will: `mapTiles(m, true)` in `trackOpen` gibt ihm den Umschalter.
+- Falls der Nutzer unterwegs die Ansichten wechseln will: `mapTiles(m, true)` in `trackOpen` gibt ihm den Umschalter.
 
 ### Grenze, die man dem Nutzer klar sagen muss
 
@@ -97,6 +97,17 @@ Wenn dem Nutzer das nicht reicht, ist der ehrliche Weg eine echte iOS-App (zum B
 - Test: `tests/test_training.py` (Port 8773) spielt alle vier durch.
 - Nicht geprüft: echtes iPhone, und ob die Ansagen bei gesperrtem Bildschirm kommen (vermutlich nicht, siehe Grenze oben).
 
+## Karten (22. Dezember, `map.js`, Cache `thing-v12`)
+
+- **Warum umgestellt:** Die alten Esri-Ebenen ("Dunkel", "Strassen") sind ohne Schlüssel nur für Esri-Kunden gedacht, CARTO ("Dunkel 2") verlangt seit September 2026 einen Schlüssel. OpenFreeMap ist kostenlos, ohne Schlüssel und ohne Abruflimit, auch für öffentliche und kommerzielle Apps. Pflicht ist nur die Quellenangabe (`OFM_ATTR`). Es gibt keine Verfügbarkeitsgarantie, das Projekt lebt von Spenden.
+- **Technik:** OpenFreeMap liefert Vektordaten. MapLibre GL 5.24.2 zeichnet sie als Ebene in Leaflet (`vendor/maplibre/leaflet-maplibre-gl.js` ist die Brücke). Nicht auf MapLibre 6 wechseln: Die gibt es nur als Modul, und das lädt nicht per Doppelklick auf `index.html`. Die Bibliothek (1 MB, rund 280 KB übertragen) lädt `glLoad()` erst, wenn eine Karte aufgeht.
+- **Ansichten:** "Dunkel" ist ein eigener Stil in den App-Farben (`mapStyle()`), Wege und Pfade sind bewusst heller als kleine Strassen. "Strassen" ist der fertige Stil `liberty` mit Namen wie vor Ort, braunen Wegen ab Zoom 13 und zurückhaltenden Kantonsgrenzen (`streetStyle()`). "Gelände" bleibt OpenTopoMap.
+- **Ausfälle:** Lädt OpenFreeMap nicht, hängt es länger als 15 Sekunden, fehlt WebGL oder die Bibliothek, kommt OpenTopoMap. Von dort geht es zurück, sobald OpenFreeMap wieder antwortet (alle 15 Sekunden gefragt, höchstens zweimal, wenn die Ersatzkarte fehlerfrei läuft). Kacheln aus einem Funkloch werden alle 5 Sekunden nachgeholt. Räumt iOS die Grafik weg und gibt sie nicht zurück, wird die Karte neu aufgebaut. Zeit im Hintergrund zählt nicht als Wartezeit.
+- **Aufzeichnung:** `tme()` fängt Kartenfehler ab, damit ein Problem der Karte nie das Zählen stoppt. Bei gesperrtem Bildschirm steht die Karte still (spart Akku) und springt beim Entsperren zur Position. Die geplante Route ist eine helle Linie (`.plan-line`), auf hellen Karten (`.map-light`) eine dunkle.
+- **Brücke:** `glLoad()` ersetzt `_transitionEnd` durch eine Fassung, die prüft, ob die Karte noch da ist. `dragstart` löst eine Sperre, die beim Abbrechen eines Flugs hängen bliebe. Beim Aktualisieren der Brücke beides nachprüfen.
+- **Zoom-Grenzen** setzt `mapTiles` an der Karte selbst (3 bis 19), weil die Vektorebene keine mitbringt. Ohne sie zoomt `fitBounds` bei einem sehr kurzen Lauf ins Unendliche.
+- Test: `tests/test_karte.py` (Ports 8774 bis 8777, Dienst nachgestellt). Mit echten Kacheln angeschaut am 22. Dezember, nicht auf einem echten iPhone. OpenTopoMap liess sich in der Testumgebung nicht laden.
+
 ## Aufbau des Projekts
 
 Vanilla JavaScript, kein Framework, kein Build. Klassische `<script>`-Dateien (keine Module, damit `index.html` auch per Doppelklick läuft). Die Reihenfolge in `index.html` ist wichtig, weil die Dateien globale Namen voneinander benutzen:
@@ -104,6 +115,7 @@ Vanilla JavaScript, kein Framework, kein Build. Klassische `<script>`-Dateien (k
 ```
 vendor/leaflet/leaflet.js  Karte
 config.js                  Supabase-Werte (leer = nur lokal)
+map.js                     Kartenebenen, dunkler Kartenstil, Ersatzkarte
 growth-data.js             Übungen, Reihen, Programme, Flows (window.GROWTH)
 growth-poses.js            Posen der Strichfiguren (window.POSES)
 growth-fig.js              Zeichnen und Animieren der Figuren (window.Fig)
@@ -114,7 +126,7 @@ plan.js                    Trainings mit Ansage und Trainingsplan
 app.js                     Helfer, Speicher, Navigation, Routen, Journal, Essen, Ziele, Start
 ```
 
-Weitere Dateien: `style.css`, `sw.js` (Service Worker, erst Netz, dann Cache), `manifest.webmanifest`, `schema.sql` (Supabase), `ANLEITUNG.md` (für den Nutzer), `vendor/` (Leaflet, Phosphor-Icons, Schriften, alles lokal).
+Weitere Dateien: `style.css`, `sw.js` (Service Worker, erst Netz, dann Cache), `manifest.webmanifest`, `schema.sql` (Supabase), `ANLEITUNG.md` (für den Nutzer), `vendor/` (Leaflet, MapLibre, Phosphor-Icons, Schriften, alles lokal).
 
 ### Wichtige Helfer in `app.js`
 
@@ -188,6 +200,7 @@ python3 tests/test_iphone_layout.py   # iPhone-Geometrie nachgestellt, Navigatio
 python3 tests/test_fortschritt.py     # Punkte, Gipfel, Feier, Punktezuwachs
 python3 tests/test_growth.py          # komplette Einheit im Timer durchklicken
 python3 tests/test_aufzeichnung.py    # Aufzeichnung mit nachgestelltem GPS, meldet am Ende "alles in Ordnung" oder Fehler
+python3 tests/test_karte.py          # Kartenebenen, Ersatzkarte, Funkloch, verlorene Grafik
 ```
 
 Für die Aufzeichnung ist eine Testnaht eingebaut: `window.__tnow` ersetzt die Uhr in `track.js`. `test_aufzeichnung.py` fängt `navigator.geolocation.watchPosition` per Init-Script ab, stellt die Uhr vor und speist Punkte direkt ein (`__feed`, `__walk`). Es spielt durch: freie Tour mit Pause, Sperre und Speichern, geplante Route mit Abweichung, Wiederherstellen nach Neuladen, GPS-Lücke, verbotener Standort, iPhone-Geometrie, PC und Start per Doppelklick. Ohne Netz bleiben die Karten in den Screenshots leer, das ist kein Fehler.

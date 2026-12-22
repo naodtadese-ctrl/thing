@@ -310,29 +310,6 @@ function initMap(el) {
   if (start) startMarker = L.marker([start.lat, start.lng], { icon: dot() }).addTo(map);
   map.on("click", e => setStart(e.latlng.lat, e.latlng.lng));
 }
-// Kartenanbieter ohne Schluessel; faellt automatisch auf den naechsten zurueck, wenn einer nichts liefert.
-// withSwitch === false: ohne Umschalter oben rechts (Aufzeichnung, Zusammenfassung)
-function mapTiles(m, withSwitch) {
-  const esri = (svc, z) => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/" + svc + "/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: z, maxZoom: 19, attribution: "Tiles &copy; Esri" });
-  const provs = [
-    ["Dunkel", () => L.layerGroup([esri("Canvas/World_Dark_Gray_Base", 16), esri("Canvas/World_Dark_Gray_Reference", 16)])],
-    ["Gelände", () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxNativeZoom: 17, maxZoom: 19, attribution: "&copy; OpenStreetMap, SRTM, OpenTopoMap" })],
-    ["Strassen", () => esri("World_Street_Map", 19)],
-    ["Dunkel 2", () => L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 20, attribution: "&copy; OpenStreetMap, &copy; CARTO" })]
-  ];
-  let cur = 0, layer = null, errs = 0, okc = 0, pick = false;
-  const useProv = i => {
-    if (layer) m.removeLayer(layer);
-    cur = i; errs = 0; okc = 0; layer = provs[i][1]().addTo(m);
-    const subs = layer.eachLayer ? [] : [layer]; if (layer.eachLayer) layer.eachLayer(l => subs.push(l));
-    subs.forEach(l => { l.on("tileload", () => okc++); l.on("tileerror", () => { errs++; if (errs >= 6 && okc === 0 && cur < provs.length - 1 && !pick) useProv(cur + 1); }); });
-  };
-  useProv(0);
-  if (withSwitch === false) return;
-  const ctl = L.control({ position: "topright" });
-  ctl.onAdd = () => { const d = L.DomUtil.create("div", "mapsw"); provs.slice(0, 3).forEach((p, i) => { const b = L.DomUtil.create("button", "", d); b.textContent = p[0]; b.onclick = e => { e.stopPropagation(); pick = true; useProv(i); }; }); L.DomEvent.disableClickPropagation(d); return d; };
-  ctl.addTo(m);
-}
 function setStart(lat, lng) { start = { lat, lng }; if (startMarker) startMarker.remove(); startMarker = L.marker([lat, lng], { icon: dot() }).addTo(map); }
 
 function simplify(coords) { const step = Math.max(1, Math.ceil(coords.length / 400)); const o = coords.filter((_, i) => i % step === 0); if (o[o.length - 1] !== coords[coords.length - 1]) o.push(coords[coords.length - 1]); return o; }

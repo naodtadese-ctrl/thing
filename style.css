@@ -135,8 +135,9 @@ nav button:active{transform:scale(.9);transition-duration:.1s}
 #map{height:46vh;min-height:300px;border-radius:20px;border:1px solid var(--line);margin:18px 0 4px;isolation:isolate;overflow:hidden;background:#0a0f1c}
 .leaflet-container{font:inherit}
 .leaflet-control-zoom a{background:rgba(13,18,32,.85)!important;color:var(--ice)!important;border-color:var(--line)!important;backdrop-filter:blur(10px)}
-.leaflet-control-attribution{background:rgba(6,7,11,.6)!important;color:var(--muted)!important}
+.leaflet-control-attribution{background:rgba(6,7,11,.88)!important;color:var(--muted)!important;font-size:10px}
 .leaflet-control-attribution a{color:#9fb4ea!important}
+.map-light .plan-line{stroke:#1d2f66;stroke-opacity:.75}
 .route-line{stroke-linecap:round}
 .start-dot{position:relative}
 .start-dot span{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:var(--ice);border:4px solid var(--blue)}
@@ -281,7 +282,7 @@ nav button:active{transform:scale(.9);transition-duration:.1s}
 .tk{position:absolute;inset:0;z-index:45;background:var(--ink0);display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translateY(40px);transition:opacity .45s var(--ease),transform .55s var(--spring)}
 .tk.in{opacity:1;transform:none}
 .tk-map{position:relative;flex:1;min-height:0;isolation:isolate;background:#0a0f1c}
-.tk-map .leaflet-control-attribution{font-size:9px;opacity:.7}
+.tk-map .leaflet-control-attribution{font-size:9px}
 .tk-map .leaflet-bottom{bottom:22px}
 .tk-top{position:absolute;z-index:3;top:calc(var(--sat) + 12px);left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
 .tk-top>*{pointer-events:auto}
@@ -335,7 +336,7 @@ nav button:active{transform:scale(.9);transition-duration:.1s}
 
 /* Zusammenfassung einer Tour */
 .sum-map{height:min(40vh,300px);min-height:220px;margin:14px 0 4px;border-radius:20px;border:1px solid var(--line);isolation:isolate;overflow:hidden;background:#0a0f1c}
-.sum-map .leaflet-control-attribution{font-size:9px;opacity:.7}
+.sum-map .leaflet-control-attribution{font-size:9px}
 .card.stat.sum>.in,.card.stat.rec>.in{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 12px}
 .card.stat.rec>.in{grid-template-columns:repeat(2,1fr)}
 .card.stat.sum b,.card.stat.rec b{font-size:26px;white-space:nowrap}
